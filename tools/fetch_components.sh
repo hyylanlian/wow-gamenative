@@ -2,6 +2,7 @@
 set -euo pipefail
 
 SUITE="$(cd "$(dirname "$0")" && pwd)"
+SUITE_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 REPO_DIR="${WOW_UPSTREAM:-$(cd "$(dirname "$0")/.." && pwd)}"
 DEST="$REPO_DIR/app/src/main/assets/bundled_components"
 RELEASE_URL="${COMPONENTS_URL:-https://github.com/jaredgei/wow-forever-android/releases/download/components-v1}"
@@ -23,8 +24,8 @@ for f in "${FILES[@]}"; do
     elif [ "$f" = "dxvk-3.1.1-wow-aarch64.wcp" ]; then
         # Prefer the vendored archive (components/): building on a CI runner packs differently and
         # the resulting bytes never match the pinned sha256.
-        if [ -s "$SUITE/components/$f" ]; then
-            cp "$SUITE/components/$f" "$DEST/$f"
+        if [ -s "$SUITE_ROOT/components/$f" ]; then
+            cp "$SUITE_ROOT/components/$f" "$DEST/$f"
             echo "vendored $f"
         else
             "$SUITE/build_dxvk_wcp.sh" "$DEST/$f"
