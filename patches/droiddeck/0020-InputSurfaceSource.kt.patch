@@ -1,0 +1,157 @@
+diff --git a/overlay/app/src/main/java/app/gamenative/wow/input/InputSurfaceSource.kt b/overlay/app/src/main/java/app/gamenative/wow/input/InputSurfaceSource.kt
+index 7012731..bd1363a 100644
+--- a/overlay/app/src/main/java/app/gamenative/wow/input/InputSurfaceSource.kt
++++ b/overlay/app/src/main/java/app/gamenative/wow/input/InputSurfaceSource.kt
+@@ -1,10 +1,45 @@
+-package com.droiddeck.launcher.input
++package app.gamenative.wow.input
+ 
+-class InputSurfaceSource(private val pad: PadBridge, private val role: InputRole, val element: InputSurfaceElement) {
+-    private val router = pad.inputRouter
++/**
++ * Merges pad state contributed by several on-screen elements into one GamepadState report.
++ *
++ * DroidDeck fed this through its fake-input bridge; here the merged state goes straight to
++ * [InputSink.pad].
++ */
++internal class SurfacePadBus(private val sink: InputSink) {
++    private val states = LinkedHashMap<Any, PadState>()
++
++    fun apply(owner: Any, mutation: (PadState) -> Unit) {
++        val state = states.getOrPut(owner) { PadState() }
++        mutation(state)
++        emit()
++    }
++
++    fun release(owner: Any) {
++        if (states.remove(owner) != null) emit()
++    }
++
++    fun clear() {
++        if (states.isEmpty()) return
++        states.values.forEach { it.clear() }
++        emit()
++    }
++
++    private fun emit() {
++        val merged = PadState()
++        for (state in states.values) merged.merge(state)
++        sink.pad(merged.toGamepadState())
++    }
++}
++
++class InputSurfaceSource internal constructor(
++    private val sink: InputSink,
++    private val router: InputRouter?,
++    private val pads: SurfacePadBus,
++    private val role: InputRole,
++    val element: InputSurfaceElement,
++) {
+     private val route = router?.channel(role, element.control, element = element)
+-    private val deck = DeckControls.source(role, routed = true)
+-    private val clickDeck = DeckControls.source(role, routed = true)
+     private val clickOwner = Any()
+     private val clickRoute = if (element.hasClick) router?.channel(role, InputControl.A, element = element, elementClick = true) else null
+     private val gestureWheel = if (element.mouseGestures) router?.channel(role, InputControl.RIGHT_PAD, fixedAction = InputAction.Scroll()) else null
+@@ -31,9 +66,7 @@ class InputSurfaceSource(private val pad: PadBridge, private val role: InputRole
+     }
+ 
+     private var nativePad = false
+-    private var nativeDeck = false
+     private var clickPad = false
+-    private var clickDeckActive = false
+     private var closed = false
+     private var fingerDown = false
+     private var latchBlocked = false
+@@ -57,17 +90,17 @@ class InputSurfaceSource(private val pad: PadBridge, private val role: InputRole
+         } else value
+         val target = if (router == null) element.control else route?.update(x, y, touching)
+         val toPad = target?.isPad == true
+-        val toDeck = target != null && !target.isPad
+-        if (toPad || nativePad) writePad(this, target) { state ->
++        if (toPad || nativePad) pads.apply(this) { state ->
+             state.clear()
+             if (toPad) {
+                 if (element.kind == InputElementKind.DPAD) {
+                     state.up = y < -.5f; state.down = y > .5f; state.left = x < -.5f; state.right = x > .5f
+-                } else state.add(target, x, y)
++                } else state.add(target!!, x, y)
+             }
+         }
+-        if (toDeck || nativeDeck) deck.native(if (toDeck) target else null, x, y, touching)
+-        nativePad = toPad; nativeDeck = toDeck
++        if (!toPad && nativePad) pads.apply(this) { it.clear() }
++        if (target != null && !target.isPad) nativeTarget(target, x > .5f)
++        nativePad = toPad
+         if (element.toggle) onStateChanged()
+         InputTiming.end(timing)
+     }
+@@ -81,30 +114,38 @@ class InputSurfaceSource(private val pad: PadBridge, private val role: InputRole
+     fun click(down: Boolean) {
+         if (closed) return
+         val timing = InputTiming.begin()
+-        val target = if (router == null) when (element.control) { InputControl.LS -> InputControl.L3; InputControl.RS -> InputControl.R3; else -> null } else clickRoute?.update(if (down) 1f else 0f)
++        val target = if (router == null) when (element.control) { InputControl.LS -> InputControl.L3; InputControl.RS -> InputControl.R3; else -> null }
++            else clickRoute?.update(if (down) 1f else 0f)
+         val toPad = target?.isPad == true
+-        val toDeck = target != null && !target.isPad
+-        if (toPad || clickPad) writePad(clickOwner, target) { state ->
++        if (toPad || clickPad) pads.apply(clickOwner) { state ->
+             state.clear()
+-            if (toPad && down) state.add(target, 1f)
++            if (toPad && down) state.add(target!!, 1f)
+         }
+-        if (toDeck || clickDeckActive) clickDeck.native(if (toDeck) target else null, if (down) 1f else 0f, 0f, false)
+-        clickPad = toPad; clickDeckActive = toDeck
++        if (!toPad && target != null) nativeTarget(target, down)
++        clickPad = toPad
+         InputTiming.end(timing)
+     }
+ 
+-    private fun writePad(owner: Any, target: InputControl?, mutation: (PadState) -> Unit) {
+-        if (router != null) pad.applyRoutedTouch(owner, role, mutation)
+-        else pad.applyTouch(owner, role, when (target) { InputControl.LS -> PadBridge.LEFT_STICK; InputControl.RS -> PadBridge.RIGHT_STICK; else -> 0 }, mutation)
++    /**
++     * Maps a native (pass-through) target that has no pad representation in this app.
++     * Trackpad clicks become real mouse buttons; GUIDE/QAM become host commands.
++     * Deck-only rear buttons (L4/L5/R4/R5) have no GameNative equivalent and are dropped.
++     */
++    private fun nativeTarget(target: InputControl, down: Boolean) {
++        when (target) {
++            InputControl.LEFT_CLICK -> sink.button(272, down)
++            InputControl.RIGHT_CLICK -> sink.button(273, down)
++            InputControl.GUIDE -> if (down) sink.command(InputCommand.MENU)
++            InputControl.QAM -> if (down) sink.command(InputCommand.QUICK_ACCESS)
++            else -> Unit
++        }
+     }
+ 
+     private fun releaseNative() {
+-        if (nativePad) pad.releaseTouch(this)
+-        if (nativeDeck) deck.release()
+-        if (clickPad) pad.releaseTouch(clickOwner)
+-        if (clickDeckActive) clickDeck.release()
+-        clickPad = false; clickDeckActive = false
+-        nativePad = false; nativeDeck = false
++        if (nativePad) pads.release(this)
++        if (clickPad) pads.release(clickOwner)
++        clickPad = false
++        nativePad = false
+     }
+ 
+     fun close() {
+@@ -112,7 +153,7 @@ class InputSurfaceSource(private val pad: PadBridge, private val role: InputRole
+         closed = true
+         router?.removeSnapshot(snapshot)
+         releaseNative(); resetLatch()
+-        route?.close(); clickRoute?.close(); gestureWheel?.close(); gestureRight?.close(); gestureMiddle?.close(); deck.close(); clickDeck.close()
++        route?.close(); clickRoute?.close(); gestureWheel?.close(); gestureRight?.close(); gestureMiddle?.close()
+     }
+ 
+     fun release() {
+@@ -120,5 +161,4 @@ class InputSurfaceSource(private val pad: PadBridge, private val role: InputRole
+         releaseNative(); resetLatch()
+         route?.release(); clickRoute?.release(); gestureWheel?.release(); gestureRight?.release(); gestureMiddle?.release()
+     }
+-
+ }

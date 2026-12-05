@@ -1,0 +1,34 @@
+diff --git a/overlay/app/src/main/java/app/gamenative/wow/input/PadKit.kt b/overlay/app/src/main/java/app/gamenative/wow/input/PadKit.kt
+index 750bceb..b8eacb1 100644
+--- a/overlay/app/src/main/java/app/gamenative/wow/input/PadKit.kt
++++ b/overlay/app/src/main/java/app/gamenative/wow/input/PadKit.kt
+@@ -1,7 +1,6 @@
+-package com.droiddeck.launcher.input
++package app.gamenative.wow.input
+ 
+ import android.content.Context
+-import com.droiddeck.launcher.session.SessionPrefs
+ 
+ internal enum class FaceGlyphs { MONO_LETTERS, COLOR_LETTERS, COLOR_SYMBOLS, MONO_SYMBOLS }
+ internal enum class DpadStyle { CROSS, DISC, ARROWS }
+@@ -41,14 +40,11 @@ internal enum class PadKit(val face: FaceGlyphs, val dpad: DpadStyle, val stick:
+         (native(element) || element.id == "builtin:keyboard" && element.icon == InputButtonIcons.KEYBOARD)
+ 
+     companion object {
+-        fun forOverlay(context: Context, layout: SavedInputLayout?): PadKit? =
+-            if (layout?.overlay != true) null else when (SessionPrefs.steamController(context)) {
+-                SessionPrefs.CONTROLLER_DECK -> STEAM_DECK
+-                SessionPrefs.CONTROLLER_STEAM -> STEAM_CONTROLLER
+-                SessionPrefs.CONTROLLER_XBOX360 -> XBOX
+-                SessionPrefs.CONTROLLER_DS4 -> DUALSHOCK
+-                SessionPrefs.CONTROLLER_DUALSENSE -> DUALSENSE
+-                else -> null
+-            }
++        /**
++         * Controller artwork is intentionally not bundled (no DroidDeck art resources); layouts
++         * are always drawn from the app's own vector/text rendering.
++         */
++        @Suppress("UNUSED_PARAMETER")
++        fun forOverlay(context: Context, layout: SavedInputLayout?): PadKit? = null
+     }
+ }

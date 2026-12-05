@@ -1,0 +1,10 @@
+diff --git a/overlay/app/src/main/java/app/gamenative/wow/input/ThrottledRedraw.kt b/overlay/app/src/main/java/app/gamenative/wow/input/ThrottledRedraw.kt
+index b4d99f1..1374fdc 100644
+--- a/overlay/app/src/main/java/app/gamenative/wow/input/ThrottledRedraw.kt
++++ b/overlay/app/src/main/java/app/gamenative/wow/input/ThrottledRedraw.kt
+@@ -1,4 +1,4 @@
+-package com.droiddeck.launcher.input
++package app.gamenative.wow.input
+ 
+ import android.os.SystemClock
+ import android.view.View

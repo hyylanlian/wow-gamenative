@@ -1,0 +1,133 @@
+diff --git a/overlay/app/src/main/java/app/gamenative/wow/input/InputLibrary.kt b/overlay/app/src/main/java/app/gamenative/wow/input/InputLibrary.kt
+index 9532f51..2ff7855 100644
+--- a/overlay/app/src/main/java/app/gamenative/wow/input/InputLibrary.kt
++++ b/overlay/app/src/main/java/app/gamenative/wow/input/InputLibrary.kt
+@@ -1,4 +1,4 @@
+-package com.droiddeck.launcher.input
++package app.gamenative.wow.input
+ 
+ import java.util.UUID
+ 
+@@ -9,7 +9,7 @@ enum class InputLayoutScreen { MAIN, SECONDARY, BOTH;
+         if (role == InputRole.PRIMARY) this == MAIN else this == SECONDARY)
+ }
+ 
+-data class InputSurfaceStyle(val tint: Int? = ControllerPrefs.STEAM_BLUE, val opacity: Int = 100, val hidden: Set<InputCommand> = emptySet()) {
++data class InputSurfaceStyle(val tint: Int? = WoWInputPrefs.STEAM_BLUE, val opacity: Int = 100, val hidden: Set<InputCommand> = emptySet()) {
+     fun hides(element: InputSurfaceElement) = element.quickButton?.let { it in hidden } == true
+     fun shown(elements: List<InputSurfaceElement>) = if (hidden.isEmpty()) elements else elements.filterNot(::hides)
+ }
+@@ -45,7 +45,6 @@ data class SavedInputBindings(
+     val layoutId: String? = null,
+     val controls: Map<InputControl, InputAction> = emptyMap(),
+     val elements: Map<String, InputAction> = emptyMap(),
+-    val keys: List<PhysicalInputBinding> = emptyList(),
+     val clicks: Map<String, InputAction> = emptyMap(),
+ ) {
+     fun compatible(layout: SavedInputLayout?) = if (physical) layout == null
+@@ -101,17 +100,6 @@ data class InputLibrary(
+     fun compileActive(isDesktop: Boolean, panel: String? = null): InputProfile = compileParts(activeId(isDesktop), InputRole.entries.associateWith {
+         preset(if (it == InputRole.SECONDARY) panelPart(isDesktop, panel).bindings else activePart(isDesktop, it).bindings)
+     })
+-    fun compileStock(isDesktop: Boolean, panel: String? = null): InputProfile {
+-        val defaults = InputProfile.defaults(profile(activeId(isDesktop)).base)
+-        val stock = InputStockLayouts.presets(InputStockLayouts.layouts())
+-        return compileParts(defaults.id, InputRole.entries.associateWith { role ->
+-            val part = if (role == InputRole.SECONDARY) panelPart(isDesktop, panel) else activePart(isDesktop, role)
+-            val origin = layouts.firstOrNull { it.id == part.layout }?.origin ?: part.layout
+-            stock.firstOrNull { it.id == part.bindings || (origin != null && it.layoutId == origin) }
+-                ?: SavedInputBindings(part.bindings, "", role == InputRole.PHYSICAL, part.layout, defaults.bindings[role].orEmpty())
+-        })
+-    }
+-
+     fun saveSelection(isDesktop: Boolean, name: String, id: String = newInputId()): InputLibrary {
+         val current = profile(activeId(isDesktop))
+         var result = withProfile(SavedInputProfile(id, inputName(name), current.base, InputRole.entries.associateWith { activePart(isDesktop, it) }))
+@@ -128,7 +116,6 @@ data class InputLibrary(
+ 
+     private fun compileParts(id: String, parts: Map<InputRole, SavedInputBindings>): InputProfile {
+         return InputProfile(id, parts.mapValues { it.value.controls }.filterValues { it.isNotEmpty() },
+-            parts.getValue(InputRole.PHYSICAL).keys,
+             parts.mapValues { it.value.elements }.filterValues { it.isNotEmpty() },
+             parts.mapValues { it.value.clicks }.filterValues { it.isNotEmpty() })
+     }
+@@ -202,6 +189,21 @@ data class InputLibrary(
+         return withPreset(compatible).withProfile(profile.copy(parts = profile.parts + (role to InputPart(compatible.id, id))))
+     }
+ 
++    /**
++     * Adopts a non-editable bundled preset (e.g. [InputLibraries.GAMEPAD_PRESET]) as an editable
++     * user layout: the preset itself is never modified, "Reset positions" falls back to the preset's
++     * geometry via [SavedInputLayout.origin], and bindings start all-native.
++     */
++    fun usePreset(profileId: String, role: InputRole, layoutId: String): InputLibrary {
++        val source = layouts.first { it.id == layoutId }
++        require(!source.editable && source.supports(role))
++        val adopted = source.copy(id = newInputId(), template = InputLayoutTemplate.CUSTOM, origin = source.id)
++        val copied = SavedInputBindings(newInputId(), source.name, false, adopted.id)
++        val target = profile(profileId)
++        return withLayout(adopted).withPreset(copied)
++            .withProfile(target.copy(parts = target.parts + (role to InputPart(copied.id, adopted.id))))
++    }
++
+     fun copyLayout(id: String, name: String, newId: String = newInputId()): InputLibrary {
+         val source = layouts.first { it.id == id }
+         require(source.editable)
+@@ -235,8 +237,12 @@ data class InputLibrary(
+             val preset = SavedInputBindings(if (isPrivate) previous.id else newInputId(),
+                 if (isPrivate) previous.name else (p.name + " / " + role.name.lowercase()).take(80), role == InputRole.PHYSICAL,
+                 part.layout?.takeIf { layout(id, role)?.editable == true }, defaults.bindings[role].orEmpty(),
+-                elements = (layout(id, role)?.let { InputStockLayouts.actions(it) } ?: emptyMap()) + layout(id, role)?.elements.orEmpty().filter { it.id == "builtin:keyboard" }
+-                    .associate { it.id to InputAction.Command(InputCommand.KEYBOARD) })
++                elements = when (val saved = layout(id, role)) {
++                    null -> emptyMap()
++                    else -> if (saved.id == "wow.default") InputLibraries.defaultActions()
++                        else saved.elements.filter { it.id == "builtin:keyboard" }
++                            .associate { it.id to InputAction.Command(InputCommand.KEYBOARD) }
++                })
+             result = result.withPreset(preset)
+             part.copy(bindings = preset.id)
+         }
+@@ -244,7 +250,7 @@ data class InputLibrary(
+     }
+ 
+     fun validate(): InputLibrary {
+-        require(profiles.size in 2..64 && layouts.size in 3..256 && bindings.size in 1..512)
++        require(profiles.size in 2..64 && layouts.size in 1..256 && bindings.size in 1..512)
+         fun unique(ids: List<String>) { require(ids.all { it.isNotBlank() && it.length <= 128 } && ids.distinct().size == ids.size) }
+         unique(profiles.map { it.id }); unique(layouts.map { it.id }); unique(bindings.map { it.id })
+         require(profiles.any { it.id == InputProfile.GAME } && profiles.any { it.id == InputProfile.DESKTOP })
+@@ -266,21 +272,26 @@ data class InputLibrary(
+                 require(listOf(e.x, e.y, e.width, e.height).all { it.isFinite() })
+                 require(e == e.bounded())
+                 require(if (e.id.startsWith("legacy:")) e.id == "legacy:${e.control.id}" && e.kind == InputElementKind.from(e.control)
+-                    else e.control == e.kind.control)
++                    else when (e.kind) {
++                        InputElementKind.BUTTON -> e.control.dimensions == 1
++                        InputElementKind.DPAD -> e.control == InputControl.UP || e.control == InputControl.RIGHT ||
++                            e.control == InputControl.DOWN || e.control == InputControl.LEFT
++                        InputElementKind.STICK -> e.control == InputControl.LS || e.control == InputControl.RS
++                        InputElementKind.TRACKPAD -> e.control.isTrackpad
++                        InputElementKind.TRIGGER -> e.control == InputControl.LT || e.control == InputControl.RT
++                    }) { "bad element ${e.id}: control=${e.control} kind=${e.kind} kindControl=${e.kind.control}" }
+             }
+         }
+         for (preset in bindings) {
+             inputName(preset.name)
+             require(preset.controls.all { (c, a) -> a.validFor(c) })
+-            require(preset.elements.size <= 64 && preset.keys.size <= 64 && preset.clicks.size <= 64)
+-            require(preset.keys.map { Triple(it.key.device, it.key.keyCode, it.key.scanCode) }.distinct().size == preset.keys.size)
+-            require(preset.physical || preset.keys.isEmpty())
++            require(preset.elements.size <= 64 && preset.clicks.size <= 64)
+             val layout = preset.layoutId?.let { id -> layouts.first { it.id == id } }
+             require(!preset.physical || layout == null && preset.elements.isEmpty() && preset.clicks.isEmpty())
+-            require(preset.elements.all { (id, action) -> layout?.elements?.firstOrNull { it.id == id }?.let { action.validFor(it) } == true })
++            require(preset.elements.all { (id, action) -> layout?.elements?.firstOrNull { it.id == id }?.let { action.validFor(it) } == true }) {
++                "bad action for " + preset.name + ": " + preset.elements.filter { (id, action) -> layout?.elements?.firstOrNull { it.id == id }?.let { action.validFor(it) } != true }
++            }
+             require(preset.clicks.all { (id, action) -> layout?.elements?.any { it.id == id && it.hasClick } == true && action.validForClick() })
+-            require(preset.keys.all { it.key.device.isNotBlank() && it.key.keyCode >= 0 && it.key.scanCode >= 0 &&
+-                it.action.validFor(InputControl.A) && (it.action !is InputAction.Native || it.action.target == null) })
+         }
+         require(selections.keys.all { it == InputProfile.GAME || it == InputProfile.DESKTOP })
+         for (selection in selections.values) {

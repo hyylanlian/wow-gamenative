@@ -1,0 +1,50 @@
+package app.gamenative.wow.input
+
+import android.content.Context
+
+internal enum class FaceGlyphs { MONO_LETTERS, COLOR_LETTERS, COLOR_SYMBOLS, MONO_SYMBOLS }
+internal enum class DpadStyle { CROSS, DISC, ARROWS }
+internal enum class StickCap { RINGED, DISHED, KNURLED }
+
+internal enum class PadKit(val face: FaceGlyphs, val dpad: DpadStyle, val stick: StickCap, private val xbox: Boolean = false) {
+    STEAM_DECK(FaceGlyphs.MONO_LETTERS, DpadStyle.CROSS, StickCap.RINGED),
+    STEAM_CONTROLLER(FaceGlyphs.MONO_LETTERS, DpadStyle.CROSS, StickCap.RINGED),
+    XBOX(FaceGlyphs.COLOR_LETTERS, DpadStyle.DISC, StickCap.DISHED, xbox = true),
+    DUALSHOCK(FaceGlyphs.COLOR_SYMBOLS, DpadStyle.ARROWS, StickCap.KNURLED),
+    DUALSENSE(FaceGlyphs.MONO_SYMBOLS, DpadStyle.ARROWS, StickCap.KNURLED);
+
+    val steam get() = this == STEAM_DECK || this == STEAM_CONTROLLER
+    val playStation get() = this == DUALSHOCK || this == DUALSENSE
+
+    fun label(control: InputControl): String = when (control) {
+        InputControl.LB -> if (xbox) "LB" else "L1"
+        InputControl.RB -> if (xbox) "RB" else "R1"
+        InputControl.LT -> if (xbox) "LT" else "L2"
+        InputControl.RT -> if (xbox) "RT" else "R2"
+        else -> control.label
+    }
+
+    /** What the player calls [control] on this controller. */
+    fun name(control: InputControl): String = if (!playStation) label(control) else when (control) {
+        InputControl.A -> "Cross"
+        InputControl.B -> "Circle"
+        InputControl.X -> "Square"
+        InputControl.Y -> "Triangle"
+        else -> label(control)
+    }
+
+    fun native(element: InputSurfaceElement) = element.id == "legacy:${element.control.id}" && element.icon == 0 &&
+        (element.name == element.control.label || element.name == name(element.control))
+
+    fun artwork(element: InputSurfaceElement) = element.image.isEmpty() && element.showLabel &&
+        (native(element) || element.id == "builtin:keyboard" && element.icon == InputButtonIcons.KEYBOARD)
+
+    companion object {
+        /**
+         * Controller artwork is intentionally not bundled (no DroidDeck art resources); layouts
+         * are always drawn from the app's own vector/text rendering.
+         */
+        @Suppress("UNUSED_PARAMETER")
+        fun forOverlay(context: Context, layout: SavedInputLayout?): PadKit? = null
+    }
+}

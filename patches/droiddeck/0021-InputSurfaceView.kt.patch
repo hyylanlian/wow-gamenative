@@ -1,0 +1,525 @@
+diff --git a/overlay/app/src/main/java/app/gamenative/wow/input/InputSurfaceView.kt b/overlay/app/src/main/java/app/gamenative/wow/input/InputSurfaceView.kt
+index e0d0207..3ef0371 100644
+--- a/overlay/app/src/main/java/app/gamenative/wow/input/InputSurfaceView.kt
++++ b/overlay/app/src/main/java/app/gamenative/wow/input/InputSurfaceView.kt
+@@ -1,6 +1,4 @@
+-package com.droiddeck.launcher.ui
+-
+-import com.droiddeck.launcher.R
++package app.gamenative.wow.input
+ 
+ import android.annotation.SuppressLint
+ import android.content.Context
+@@ -14,43 +12,26 @@ import android.graphics.RectF
+ import android.graphics.Shader
+ import android.graphics.Typeface
+ import android.graphics.drawable.GradientDrawable
++import android.os.SystemClock
++import android.view.Choreographer
+ import android.view.Gravity
+ import android.view.HapticFeedbackConstants
+-import android.view.ViewConfiguration
+ import android.view.MotionEvent
+-import com.droiddeck.launcher.input.TouchpadGestures
+-import com.droiddeck.launcher.input.PointerGestures
+ import android.view.View
++import android.view.ViewConfiguration
+ import android.view.ViewGroup
+ import android.widget.FrameLayout
+ import android.widget.LinearLayout
+ import android.widget.TextView
+-import com.droiddeck.launcher.input.InputRole
+-import com.droiddeck.launcher.input.InputControl
+-import com.droiddeck.launcher.input.InputSurfaceElement
+-import com.droiddeck.launcher.input.InputSurfaceStyle
+-import com.droiddeck.launcher.input.pointerSubset
+-import com.droiddeck.launcher.input.InputSurfaceSource
+-import com.droiddeck.launcher.input.InputElementKind
+-import com.droiddeck.launcher.input.InputAction
+-import com.droiddeck.launcher.input.InputButtonIcons
+-import com.droiddeck.launcher.input.InputButtonShape
+-import com.droiddeck.launcher.input.InputButtonImages
+-import com.droiddeck.launcher.input.PadBridge
+-import com.droiddeck.launcher.input.PadKit
+-import com.droiddeck.launcher.input.ThrottledRedraw
+-import com.droiddeck.launcher.input.pcKeyLabel
+-import com.droiddeck.launcher.session.SessionPrefs
+ import kotlin.math.abs
+ import kotlin.math.atan2
+ import kotlin.math.hypot
+-import kotlin.math.max
+ import kotlin.math.min
+ 
+ @SuppressLint("ViewConstructor")
+ class InputSurfaceView(
+     context: Context,
+-    private val pad: PadBridge? = null,
++    private val sink: InputSink? = null,
+     private var customLayout: List<InputSurfaceElement> = emptyList(),
+     val inputRole: InputRole = InputRole.SECONDARY,
+     private var surfaceStyle: InputSurfaceStyle = InputSurfaceStyle(),
+@@ -60,25 +41,52 @@ class InputSurfaceView(
+     private val elementSources = ArrayList<InputSurfaceSource>()
+     private var customCanvas: ViewGroup? = null
+     private val owners = HashMap<Int, View>()
+-    private var artwork: PadKit? = null
+-    private val art by lazy(LazyThreadSafetyMode.NONE) { PadArt(context) }
+-    private var artworkDpad = emptyList<HoldButton>()
+-    private val artworkDpadBounds = RectF()
+-    private var crossDpads = emptyList<Pair<List<HoldButton>, RectF>>()
+     private var requestedLayout = customLayout
+-    init { customLayout = surfaceStyle.shown(customLayout); addView(content, LayoutParams(-1, -1)); renderCustom(pad) }
++    private val router: InputRouter? = sink?.let {
++        InputRouter(it, ::startMotionTicker).also { router -> runCatching { router.setProfile(InputProfiles.active(context.applicationContext, false)) } }
++    }
++    private val pads: SurfacePadBus? = sink?.let { SurfacePadBus(it) }
++    private val ticker = object : Choreographer.FrameCallback {
++        private var last = 0L
++        override fun doFrame(frameTimeNanos: Long) {
++            val r = router ?: return
++            val dt = if (last == 0L) 1f / 60f else ((frameTimeNanos - last) / 1e9f).coerceIn(0f, .05f)
++            last = frameTimeNanos
++            if (r.tick(dt)) Choreographer.getInstance().postFrameCallback(this) else last = 0L
++        }
++    }
++
++    init {
++        isClickable = true
++        isFocusable = true
++        customLayout = surfaceStyle.shown(customLayout)
++        addView(content, LayoutParams(-1, -1))
++        renderCustom()
++    }
+ 
+     val shownElements: List<InputSurfaceElement> get() = customLayout
+     var onTouchMiss: ((MotionEvent) -> Unit)? = null
++
++    /** Applies a profile from [InputProfiles.active] (or the editor) to the live router. */
++    fun setProfile(profile: InputProfile) { router?.setProfile(profile) }
++
++    fun setInputEnabled(enabled: Boolean): Boolean = router?.setEnabled(enabled) == true
+     private var forwardedPointers = 0
+ 
++    private fun startMotionTicker() {
++        ticker.let { Choreographer.getInstance().removeFrameCallback(it); Choreographer.getInstance().postFrameCallback(it) }
++    }
++
+     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+-        if (event.actionMasked == MotionEvent.ACTION_DOWN) { forwardedPointers = 0; cancelOwners(event) }
++        if (event.actionMasked == MotionEvent.ACTION_DOWN) {
++            app.gamenative.utils.WowRunLog.append("wow touch: surface down x=" + event.x + " y=" + event.y + " element=" + (elementAt(event.x, event.y)?.tag ?: "none"))
++            forwardedPointers = 0; cancelOwners(event)
++        }
+         if (event.actionMasked == MotionEvent.ACTION_DOWN || event.actionMasked == MotionEvent.ACTION_POINTER_DOWN) {
+             val index = event.actionIndex
+             if (event.getToolType(index) == MotionEvent.TOOL_TYPE_MOUSE || !takesTouchAt(event.getX(index), event.getY(index)))
+                 forwardedPointers = forwardedPointers or (1 shl event.getPointerId(index))
+-            else if (onTouchMiss != null && SessionPrefs.lowLatency(context)) requestUnbufferedDispatch(event)
++            else if (onTouchMiss != null && WoWInputPrefs.lowLatency(context)) requestUnbufferedDispatch(event)
+         }
+         if (forwardedPointers == 0) return route(event)
+         var all = 0
+@@ -143,11 +151,10 @@ class InputSurfaceView(
+         }
+     }
+ 
+-    internal fun updateStyle(style: InputSurfaceStyle, artwork: PadKit? = null) {
+-        if (surfaceStyle == style && this.artwork == artwork) return
++    internal fun updateStyle(style: InputSurfaceStyle) {
++        if (surfaceStyle == style) return
+         val relayout = surfaceStyle.hidden != style.hidden
+         surfaceStyle = style
+-        this.artwork = artwork
+         if (relayout) updateCustomLayout(requestedLayout)
+         customCanvas?.let { canvas ->
+             for (i in 0 until canvas.childCount) styleElement(canvas.getChildAt(i))
+@@ -164,16 +171,17 @@ class InputSurfaceView(
+     fun updateCustomLayout(requested: List<InputSurfaceElement>) {
+         requestedLayout = requested
+         val layout = surfaceStyle.shown(requested)
+-        val sameElements = customLayout.map { it.copy(x = 0f, y = 0f, width = 1f, height = 1f) } == layout.map { it.copy(x = 0f, y = 0f, width = 1f, height = 1f) }
++        val sameElements = customLayout.map { it.copy(x = 0f, y = 0f, width = 1f, height = 1f) } ==
++            layout.map { it.copy(x = 0f, y = 0f, width = 1f, height = 1f) }
+         customLayout = layout
+         if (sameElements) customCanvas?.requestLayout() else {
+             elementSources.forEach { it.close() }; elementSources.clear()
+-            owners.clear(); content.removeAllViews(); renderCustom(pad)
++            owners.clear(); content.removeAllViews(); renderCustom()
+         }
+     }
+ 
+     fun releaseInputs() {
+-        val now = android.os.SystemClock.uptimeMillis()
++        val now = SystemClock.uptimeMillis()
+         val cancel = MotionEvent.obtain(now, now, MotionEvent.ACTION_CANCEL, 0f, 0f, 0)
+         try { cancelOwners(cancel) } finally { cancel.recycle() }
+         forwardedPointers = 0
+@@ -185,18 +193,18 @@ class InputSurfaceView(
+         if (visibility != VISIBLE) releaseInputs()
+     }
+ 
+-    private fun renderCustom(pad: PadBridge?) {
+-        artworkDpad = emptyList()
+-        crossDpads = emptyList()
++    private fun renderCustom() {
+         val canvas = object : ViewGroup(context) {
+             override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+                 val layout = customLayout
+                 val w = MeasureSpec.getSize(widthMeasureSpec)
+                 val h = MeasureSpec.getSize(heightMeasureSpec)
+                 setMeasuredDimension(w, h)
+-                for (i in layout.indices) getChildAt(i).measure(MeasureSpec.makeMeasureSpec((w * layout[i].width).toInt(), MeasureSpec.EXACTLY),
++                for (i in layout.indices) getChildAt(i).measure(
++                    MeasureSpec.makeMeasureSpec((w * layout[i].width).toInt(), MeasureSpec.EXACTLY),
+                     MeasureSpec.makeMeasureSpec((h * layout[i].height).toInt(), MeasureSpec.EXACTLY))
+             }
++
+             override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+                 val layout = customLayout
+                 for (i in layout.indices) {
+@@ -205,31 +213,15 @@ class InputSurfaceView(
+                     val x = (width * e.x).toInt(); val y = (height * e.y).toInt()
+                     child.layout(x, y, x + child.measuredWidth, y + child.measuredHeight)
+                 }
+-                updateArtworkDpad(this)
+-                updateCrossDpad(this)
+-            }
+-
+-            override fun dispatchDraw(canvas: Canvas) {
+-                val kit = artwork
+-                if (kit != null && artworkDpad.isNotEmpty()) {
+-                    val alpha = (artworkDpad.first().alpha * 255f).toInt()
+-                    val saved = if (alpha == 255) canvas.save()
+-                        else canvas.saveLayerAlpha(artworkDpadBounds, alpha)
+-                    canvas.translate(artworkDpadBounds.left, artworkDpadBounds.top)
+-                    val held = artworkDpad.foldIndexed(0) { i, bits, button -> if (button.highlighted) bits or (1 shl i) else bits }
+-                    art.dpad(canvas, artworkDpadBounds.width(), artworkDpadBounds.height(), kit, held)
+-                    canvas.restoreToCount(saved)
+-                }
+-                super.dispatchDraw(canvas)
+             }
+         }
+         canvas.clipChildren = customLayout.none { it.kind == InputElementKind.STICK && (classic(it) || adaptive(it)) }
+         for (element in customLayout) {
+-            val source = pad?.let { InputSurfaceSource(it, inputRole, element).also { s -> elementSources += s } }
++            val source = if (sink != null && router != null && pads != null)
++                InputSurfaceSource(sink, router, pads, inputRole, element).also { s -> elementSources += s } else null
+             canvas.addView(when (element.kind) {
+-                InputElementKind.STICK -> StickView(context, element, source, element.floating, element.hideWhenIdle && pad != null)
+-                InputElementKind.TRACKPAD -> TrackpadView(context, element.control == InputControl.RIGHT_PAD, captioned = element.showLabel,
+-                    stock = element.id == "legacy:${element.control.id}", source = source)
++                InputElementKind.STICK -> StickView(context, element, source, element.floating, element.hideWhenIdle && sink != null)
++                InputElementKind.TRACKPAD -> TrackpadView(context, element.control == InputControl.RIGHT_PAD, captioned = element.showLabel, source = source)
+                 InputElementKind.DPAD -> DirectionPad(context, element, source)
+                 else -> HoldButton(context, element, source)
+             }.apply { tag = element; contentDescription = element.name; styleElement(this); source?.onStateChanged = { postInvalidate() } })
+@@ -238,71 +230,16 @@ class InputSurfaceView(
+         customCanvas = canvas
+     }
+ 
+-    private fun updateArtworkDpad(canvas: ViewGroup) {
+-        val buttons = DIRECTIONS.mapNotNull { direction ->
+-            val index = customLayout.indexOfFirst { element ->
+-                element.control == direction && classic(element) && element.buttonShape == InputButtonShape.CIRCLE &&
+-                    element.name == direction.label && element.icon == 0 && element.image.isEmpty() &&
+-                    element.showLabel && !element.toggle && element.opacity == 1f
+-            }
+-            canvas.getChildAt(index) as? HoldButton
+-        }
+-        val previous = artworkDpad
+-        artworkDpad = if (crossed(buttons, artworkDpadBounds)) buttons else emptyList()
+-        if (artworkDpad != previous) (previous + artworkDpad).forEach { it.invalidate() }
+-    }
+-
+-    private fun updateCrossDpad(canvas: ViewGroup) {
+-        val buttons = (0 until canvas.childCount).map(canvas::getChildAt).filterIsInstance<HoldButton>()
+-        val (ups, rights, downs, lefts) = DIRECTIONS.map { direction -> buttons.filter { (it.tag as? InputSurfaceElement)?.control == direction } }
+-        crossDpads = ups.flatMap { up -> rights.flatMap { right -> downs.flatMap { down ->
+-            lefts.mapNotNull { left -> listOf(up, right, down, left).let { arms -> hole(arms)?.let { arms to it } } } } } }
+-    }
+-
+-    private fun hole(buttons: List<HoldButton>): RectF? {
+-        val (up, right, down, left) = buttons
+-        val hole = RectF(left.right.toFloat(), up.bottom.toFloat(), right.left.toFloat(), down.top.toFloat())
+-        val across = max(up.left, down.left) to min(up.right, down.right)
+-        val along = max(left.top, right.top) to min(left.bottom, right.bottom)
+-        return hole.takeIf {
+-            !it.isEmpty && across.first < across.second && along.first < along.second &&
+-                across.first < it.right && across.second > it.left && along.first < it.bottom && along.second > it.top
+-        }
+-    }
+-
+-    private fun crossTarget(x: Float, y: Float): HoldButton? {
+-        val first = crossDpads.firstOrNull()?.first?.first() ?: return null
+-        val hx = x - (originX(first) - first.left)
+-        val hy = y - (originY(first) - first.top)
+-        return crossDpads.filter { (arms, hole) -> arms.all { it.visibility == VISIBLE } && hole.contains(hx, hy) }
+-            .flatMap { it.first }.distinct().minByOrNull { arm ->
+-                hypot(max(max(arm.left - hx, hx - arm.right), 0f), max(max(arm.top - hy, hy - arm.bottom), 0f))
+-            }
+-    }
+-
+-    private fun crossed(buttons: List<HoldButton>, bounds: RectF): Boolean {
+-        if (buttons.size != DIRECTIONS.size) return false
+-        val (up, right, down, left) = buttons
+-        val centerX = (left.left + right.right) / 2f
+-        val centerY = (up.top + down.bottom) / 2f
+-        if (kotlin.math.abs((up.left + up.right) / 2f - centerX) > 2f ||
+-            kotlin.math.abs((down.left + down.right) / 2f - centerX) > 2f ||
+-            kotlin.math.abs((left.top + left.bottom) / 2f - centerY) > 2f ||
+-            kotlin.math.abs((right.top + right.bottom) / 2f - centerY) > 2f ||
+-            up.bottom >= down.top || left.right >= right.left) return false
+-        bounds.set(left.left.toFloat(), up.top.toFloat(), right.right.toFloat(), down.bottom.toFloat())
+-        return true
+-    }
+-
+     override fun onAttachedToWindow() {
+         super.onAttachedToWindow()
+-        if (pad != null && elementSources.isEmpty()) {
++        if (sink != null && elementSources.isEmpty()) {
+             owners.clear(); content.removeAllViews()
+-            renderCustom(pad)
++            renderCustom()
+         }
+     }
+ 
+     override fun onDetachedFromWindow() {
++        Choreographer.getInstance().removeFrameCallback(ticker)
+         elementSources.forEach { it.close() }
+         elementSources.clear()
+         super.onDetachedFromWindow()
+@@ -316,7 +253,6 @@ class InputSurfaceView(
+         val views = (canvas.childCount - 1 downTo 0).map(canvas::getChildAt).filter { it.visibility == VISIBLE }
+         views.firstOrNull { !(it is StickView && it.adaptive) && hits(it, x, y, 0f) }?.let { return it }
+         views.filter { it is HoldButton && hits(it, x, y, slack(it)) }.minByOrNull { distance(it, x, y) }?.let { return it }
+-        crossTarget(x, y)?.let { return it }
+         if (views.any { it is HoldButton && hits(it, x, y, slack(it) + ADAPTIVE_CLEARANCE_PX) }) return null
+         return views.filter { it is StickView && it.adaptive && it !in owners.values && (hits(it, x, y, 0f) || it.captures(x - originX(it), y - originY(it))) }
+             .minByOrNull { distance(it, x, y) }
+@@ -373,7 +309,11 @@ class InputSurfaceView(
+         protected fun drawSurface(canvas: Canvas, lit: Boolean, shape: InputButtonShape = InputButtonShape.ROUNDED, classic: Boolean = false) {
+             val inset = if (classic && tint != null) 0.75f * density else density
+             rect.set(inset, inset, width - inset, height - inset)
+-            val radius = when (shape) { InputButtonShape.CIRCLE, InputButtonShape.PILL -> min(width, height) / 2f; InputButtonShape.RECTANGLE -> 2 * density; else -> CORNER * density }
++            val radius = when (shape) {
++                InputButtonShape.CIRCLE, InputButtonShape.PILL -> min(width, height) / 2f
++                InputButtonShape.RECTANGLE -> 2 * density
++                else -> CORNER * density
++            }
+             val color = tint
+             if (classic && color != null) {
+                 val corner = if (shape == InputButtonShape.PILL) radius * 0.55f else radius
+@@ -384,9 +324,9 @@ class InputSurfaceView(
+                 canvas.drawRoundRect(rect, corner, corner, stroke)
+                 return
+             }
+-            fill.color = tint?.let { color -> (color and 0x00ffffff) or ((if (lit) 140 else 48) shl 24) } ?: if (lit) ACCENT_WASH else SURFACE
++            fill.color = tint?.let { c -> (c and 0x00ffffff) or ((if (lit) 140 else 48) shl 24) } ?: if (lit) ACCENT_WASH else SURFACE
+             canvas.drawRoundRect(rect, radius, radius, fill)
+-            stroke.color = tint?.let { color -> (color and 0x00ffffff) or ((if (lit) 255 else 160) shl 24) } ?: if (lit) ACCENT else LINE
++            stroke.color = tint?.let { c -> (c and 0x00ffffff) or ((if (lit) 255 else 160) shl 24) } ?: if (lit) ACCENT else LINE
+             stroke.strokeWidth = (if (lit) 2f else 1f) * density
+             canvas.drawRoundRect(rect, radius, radius, stroke)
+         }
+@@ -432,21 +372,11 @@ class InputSurfaceView(
+             if (file.isFile) BitmapFactory.decodeFile(file.path, options) else null
+         }
+         private val imageRect = RectF()
+-
+         val highlighted get() = if (element.toggle) source?.latched == true else down
+ 
+         override fun onDraw(canvas: Canvas) {
+             val lit = highlighted
+             val classic = classic(element)
+-            val kit = artwork
+-            if (kit != null && element.image.isEmpty() && element.showLabel) {
+-                if (this in artworkDpad) return
+-                if (element.id == "builtin:keyboard" && element.icon == InputButtonIcons.KEYBOARD) {
+-                    art.system(canvas, width.toFloat(), height.toFloat(), PadArt.Shape.ROUND, PadArt.Icon.KEYBOARD, lit)
+-                    return
+-                }
+-                if (kit.native(element) && art.button(canvas, width, height, element.control, kit, lit)) return
+-            }
+             drawSurface(canvas, lit, element.buttonShape, classic)
+             val cx = width / 2f
+             labelPaint.color = if (classic && tint != null) textColor(lit) else if (lit) ACCENT else TEXT
+@@ -495,12 +425,10 @@ class InputSurfaceView(
+             if (pressed) feedback(this, HapticFeedbackConstants.VIRTUAL_KEY)
+             if (!pressed && cancelled) source?.cancel() else source?.update(if (pressed) 1f else 0f)
+             invalidate()
+-            if (artwork != null && this in artworkDpad) customCanvas?.invalidate()
+         }
+     }
+ 
+     private inner class TrackpadView(context: Context, private val right: Boolean, private val captioned: Boolean,
+-        private val stock: Boolean,
+         private val source: InputSurfaceSource? = null) : Surface(context) {
+         private var gestureX = 0f
+         private var gestureY = 0f
+@@ -523,10 +451,6 @@ class InputSurfaceView(
+         private val glow = Paint(Paint.ANTI_ALIAS_FLAG)
+ 
+         override fun onDraw(canvas: Canvas) {
+-            if (!captioned || stock && artwork?.steam == true) {
+-                art.trackpad(canvas, width.toFloat(), height.toFloat(), touching || clicked, fingerX, fingerY)
+-                return
+-            }
+             drawSurface(canvas, clicked)
+             val cx = width / 2f
+             val cy = height / 2f
+@@ -536,9 +460,11 @@ class InputSurfaceView(
+             canvas.drawCircle(cx, cy, reach / 2f, guide)
+             canvas.drawLine(cx - reach, cy, cx + reach, cy, guide)
+             canvas.drawLine(cx, cy - reach, cx, cy + reach, guide)
+-            captionPaint.textSize = 12 * density
+-            captionPaint.color = if (touching) ACCENT else TEXT_DIM
+-            canvas.drawText((contentDescription?.toString() ?: if (right) context.getString(R.string.deck_right_trackpad) else context.getString(R.string.deck_left_trackpad)).uppercase(), cx, 28 * density, captionPaint)
++            if (captioned) {
++                captionPaint.textSize = 12 * density
++                captionPaint.color = if (touching) ACCENT else TEXT_DIM
++                canvas.drawText((contentDescription?.toString() ?: if (right) "Right trackpad" else "Left trackpad").uppercase(), cx, 28 * density, captionPaint)
++            }
+             if (touching) {
+                 val radius = 56 * density
+                 glow.shader = RadialGradient(fingerX, fingerY, radius, ACCENT_GLOW, Color.TRANSPARENT, Shader.TileMode.CLAMP)
+@@ -603,7 +529,8 @@ class InputSurfaceView(
+         }
+     }
+ 
+-    private inner class StickView(context: Context, private val element: InputSurfaceElement, private val source: InputSurfaceSource? = null, private val floating: Boolean = true, private val hideWhenIdle: Boolean = false) : Surface(context) {
++    private inner class StickView(context: Context, private val element: InputSurfaceElement, private val source: InputSurfaceSource? = null,
++        private val floating: Boolean = true, private val hideWhenIdle: Boolean = false) : Surface(context) {
+         private var touching = false
+         private var clicking = false
+         private var lastUp = 0L
+@@ -644,26 +571,16 @@ class InputSurfaceView(
+             if (hideWhenIdle && !touching) return
+             val cx = if (touching) originX else centreX()
+             val cy = if (touching) originY else height / 2f
+-            val kit = artwork
+-            if (kit != null && classic(element)) {
+-                val radius = min(width, height) / 2f - 2f * density
+-                if (radius > 0f) {
+-                    art.stick(canvas, cx, cy, radius, kit, knobX, knobY, touching || clicking)
+-                    if (element.showLabel) {
+-                        labelPaint.color = TEXT
+-                        drawDirectionLabels(canvas, source, false, cx, cy, radius * .66f, radius * .34f, labelPaint)
+-                    }
+-                    return
+-                }
+-            }
+             val color = tint
+             if (classic(element) && color != null) {
+                 val radius = min(width, height) / 2f - 0.75f * density
+                 drawCircle(canvas, cx, cy, radius,
+-                    if (touching) shade(color, 160, 1f) else shade(color, 60, 0.12f), if (touching) light(color, 230, 0.7f) else light(color, 150, 0.25f))
++                    if (touching) shade(color, 160, 1f) else shade(color, 60, 0.12f),
++                    if (touching) light(color, 230, 0.7f) else light(color, 150, 0.25f))
+                 val knobRadius = radius * 0.46f
+                 drawCircle(canvas, cx + knobX, cy + knobY, knobRadius,
+-                    if (touching || clicking) shade(color, 160, 1f) else shade(color, 120, 0.35f), if (touching) light(color, 230, 0.7f) else light(color, 150, 0.25f))
++                    if (touching || clicking) shade(color, 160, 1f) else shade(color, 120, 0.35f),
++                    if (touching) light(color, 230, 0.7f) else light(color, 150, 0.25f))
+                 if (!element.showLabel) return
+                 labelPaint.color = textColor(touching)
+                 if (drawDirectionLabels(canvas, source, false, cx, cy, radius * 0.66f, radius * 0.34f, labelPaint)) return
+@@ -806,7 +723,6 @@ class InputSurfaceView(
+             held = bits
+             source?.update((if (bits and 2 != 0) 1f else 0f) - (if (bits and 8 != 0) 1f else 0f),
+                 (if (bits and 4 != 0) 1f else 0f) - (if (bits and 1 != 0) 1f else 0f))
+-
+             invalidate()
+         }
+ 
+@@ -827,13 +743,10 @@ class InputSurfaceView(
+         private const val ADAPTIVE_CLEARANCE_PX = 5f
+         private val ADAPTIVE_REACH = 1.4f * kotlin.math.sqrt(1.5f)
+ 
+-
+         private const val CORNER = 20f
+-        private const val CORNER_PILL = 22f
+         private val ACCENT = Color.rgb(0x1A, 0x9F, 0xFF)
+         private val ACCENT_WASH = Color.argb(0x2E, 0x1A, 0x9F, 0xFF)
+         private val ACCENT_GLOW = Color.argb(0x66, 0x1A, 0x9F, 0xFF)
+-        private val ON_ACCENT = Color.rgb(0x03, 0x11, 0x1F)
+         internal val SURFACE = Color.rgb(0x0A, 0x0B, 0x0D)
+         internal val LINE = Color.rgb(0x26, 0x29, 0x2E)
+         private val GUIDE = Color.rgb(0x16, 0x18, 0x1B)
+@@ -851,8 +764,10 @@ class InputSurfaceView(
+         internal fun shade(tint: Int, alpha: Int, f: Float) =
+             Color.argb(alpha, (Color.red(tint) * f).toInt(), (Color.green(tint) * f).toInt(), (Color.blue(tint) * f).toInt())
+ 
+-        internal fun light(tint: Int, alpha: Int, f: Float) = Color.argb(alpha, (Color.red(tint) + (255 - Color.red(tint)) * f).toInt(),
+-            (Color.green(tint) + (255 - Color.green(tint)) * f).toInt(), (Color.blue(tint) + (255 - Color.blue(tint)) * f).toInt())
++        internal fun light(tint: Int, alpha: Int, f: Float) = Color.argb(alpha,
++            (Color.red(tint) + (255 - Color.red(tint)) * f).toInt(),
++            (Color.green(tint) + (255 - Color.green(tint)) * f).toInt(),
++            (Color.blue(tint) + (255 - Color.blue(tint)) * f).toInt())
+ 
+         private fun glyph(control: InputControl) = when (control) {
+             InputControl.LS -> "L"
+@@ -871,7 +786,7 @@ class InputSurfaceView(
+             if (action == null) return emptyList()
+             val codes = listOf(action.up, action.right, action.down, action.left).zip(CARDINAL) +
+                 if (cardinalOnly) emptyList() else action.diagonals.orEmpty().zip(DIAGONAL)
+-            return codes.filter { it.first != 0 }.map { (code, unit) -> unit to pcKeyLabel(context, code) }
++            return codes.filter { it.first != 0 }.map { (code, unit) -> unit to pcKeyLabel(code) }
+         }
+ 
+         private fun View.drawDirectionLabels(canvas: Canvas, source: InputSurfaceSource?, cardinalOnly: Boolean, cx: Float, cy: Float,
+@@ -914,7 +829,7 @@ class InputSurfaceView(
+                 letterSpacing = if (wide) 0.08f else 0f
+                 gravity = Gravity.CENTER
+                 setTextColor(TEXT)
+-                background = outline(context, CORNER_PILL, SURFACE)
++                background = outline(context, 22f, SURFACE)
+                 setPadding(if (wide) dp(context, 16) else 0, 0, if (wide) dp(context, 16) else 0, 0)
+                 minWidth = dp(context, 44)
+                 layoutParams = LinearLayout.LayoutParams(if (wide) LinearLayout.LayoutParams.WRAP_CONTENT else dp(context, 44), dp(context, 44))
+@@ -923,6 +838,46 @@ class InputSurfaceView(
+                     onClick()
+                 }
+             }
++    }
++}
+ 
++/**
++ * Splits a multi-pointer MotionEvent down to the pointers whose ids are present in [pointerIdBits].
++ * Inlined from the reference implementation so this package stays self-contained.
++ */
++private fun MotionEvent.pointerSubset(pointerIdBits: Int): MotionEvent? {
++    val indices = (0 until pointerCount).filter { index -> pointerIdBits and (1 shl getPointerId(index)) != 0 }
++    if (indices.isEmpty()) return null
++    val splitIndex = indices.indexOf(actionIndex)
++    val splitAction = when (actionMasked) {
++        MotionEvent.ACTION_DOWN -> if (splitIndex >= 0) MotionEvent.ACTION_DOWN else MotionEvent.ACTION_MOVE
++        MotionEvent.ACTION_POINTER_DOWN -> if (splitIndex >= 0) {
++            if (indices.size == 1) MotionEvent.ACTION_DOWN
++            else MotionEvent.ACTION_POINTER_DOWN or (splitIndex shl MotionEvent.ACTION_POINTER_INDEX_SHIFT)
++        } else MotionEvent.ACTION_MOVE
++        MotionEvent.ACTION_UP -> if (splitIndex >= 0) MotionEvent.ACTION_UP else MotionEvent.ACTION_MOVE
++        MotionEvent.ACTION_POINTER_UP -> if (splitIndex >= 0) {
++            if (indices.size == 1) MotionEvent.ACTION_UP
++            else MotionEvent.ACTION_POINTER_UP or (splitIndex shl MotionEvent.ACTION_POINTER_INDEX_SHIFT)
++        } else MotionEvent.ACTION_MOVE
++        else -> action
++    }
++    val properties = Array(indices.size) { MotionEvent.PointerProperties() }
++    val coordinates = Array(indices.size) { MotionEvent.PointerCoords() }
++    indices.forEachIndexed { target, index -> getPointerProperties(index, properties[target]) }
++    fun sample(position: Int): Array<MotionEvent.PointerCoords> {
++        indices.forEachIndexed { target, index ->
++            if (position < historySize) getHistoricalPointerCoords(index, position, coordinates[target])
++            else getPointerCoords(index, coordinates[target])
++        }
++        return coordinates
+     }
++    fun time(position: Int) = if (position < historySize) getHistoricalEventTime(position) else eventTime
++    val split = MotionEvent.obtain(
++        downTime, time(0), splitAction, indices.size, properties, sample(0),
++        metaState, buttonState, xPrecision, yPrecision,
++        deviceId, edgeFlags, source, flags,
++    )
++    for (position in 1..historySize) split.addBatch(time(position), sample(position), metaState)
++    return split
+ }

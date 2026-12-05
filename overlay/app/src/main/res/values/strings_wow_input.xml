@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="input_button_menu">Menu</string>
+    <string name="drawer_keyboard">Keyboard</string>
+    <string name="drawer_open_qam">Quick access</string>
+</resources>

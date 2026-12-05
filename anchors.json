@@ -1,0 +1,570 @@
+{
+  "suite_version": "1",
+  "upstream": {
+    "tag": "v1.4.2-prerelease",
+    "commit": "f674209e7dc2130f4f1495d51a1d7cb7da7550b1",
+    "tree": "5b28ae5b57c031a95f6935abd300b53de6ebb4e4",
+    "date": "2026-12-03",
+    "repo": "utkarshdalal/GameNative.git"
+  },
+  "overwrites": [],
+  "assets": [],
+  "anchors": [
+    {
+      "file": "app/build.gradle.kts",
+      "op": "replace",
+      "anchor": "        applicationId = \"app.gamenative\"",
+      "replace": "        applicationId = \"app.wowforever\"",
+      "marker": "app-id",
+      "description": "Dedicated package id; the namespace stays app.gamenative so the upstream tree needs no package rename."
+    },
+    {
+      "file": "app/build.gradle.kts",
+      "op": "replace",
+      "anchor": "        versionCode = 28",
+      "replace": "        versionCode = 323",
+      "marker": "version-code",
+      "description": "Integration build number for the wow24 release; every fresh checkout lands on 323."
+    },
+    {
+      "file": "app/build.gradle.kts",
+      "op": "replace",
+      "anchor": "        versionName = \"1.4.2-prerelease\"",
+      "replace": "        versionName = \"3.0.0-wow24\"",
+      "marker": "version-name",
+      "description": "WoW integration version for the wow24 release; every fresh checkout lands on wow24."
+    },
+    {
+      "file": "app/build.gradle.kts",
+      "op": "replace",
+      "anchor": "    ndkVersion = \"27.3.13750724\"",
+      "replace": "    ndkVersion = System.getenv(\"WOW_NDK_VERSION\") ?: \"27.3.13750724\"",
+      "marker": "ndk-version-env",
+      "description": "Lets the integration build use the NDK that is actually installed; the upstream default stays."
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/MainActivity.kt",
+      "op": "replace",
+      "anchor": "                PluviaMain()",
+      "replace": "                app.gamenative.ui.WoWRoot()",
+      "marker": "wow-root",
+      "description": "Starts the WoW-only navigation graph instead of the store home. PluviaMain stays compiled but unused."
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/ui/screen/PluviaScreen.kt",
+      "op": "insert",
+      "position": "after",
+      "anchor": "    data object XServer : PluviaScreen(\"xserver\")",
+      "insert": "    data object WoWLauncher : PluviaScreen(\"wow_launcher\")",
+      "marker": "wow-launcher-route",
+      "description": "The single entry route of the dedicated app."
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/powercontrol/drivers/PServerDriver.kt",
+      "op": "replace",
+      "anchor": "class PServerDriver(private val context: Context? = null) : PerformanceDriver() {",
+      "replace": "class PServerDriver(\n    private val context: Context? = null,\n    private val shell: app.gamenative.powercontrol.PrivilegedShell? = null,\n) : PerformanceDriver() {",
+      "marker": "su-transport",
+      "description": "Lets the same driver run its root commands over Magisk su instead of the PServer binder."
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/powercontrol/drivers/PServerDriver.kt",
+      "op": "replace",
+      "anchor": "        isPServerAvailable = checkPServerAvailability() && validateCpuFreqSupport()",
+      "replace": "        isPServerAvailable = (shell != null || checkPServerAvailability()) && validateCpuFreqSupport()",
+      "marker": "su-availability",
+      "description": "A su-backed driver is available without the PServer service."
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/powercontrol/drivers/PServerDriver.kt",
+      "op": "replace",
+      "anchor": "    private fun executeAsRootInternal(cmd: String): Result<String?> {\n        // Get fresh binder for each operation\n        val binder = getPServerBinder()",
+      "replace": "    private fun executeAsRootInternal(cmd: String): Result<String?> {\n        shell?.let { transport -> return transport.execute(cmd) }\n        // Get fresh binder for each operation\n        val binder = getPServerBinder()",
+      "marker": "su-execute",
+      "description": "Root commands take the injected transport when there is one; the binder path stays untouched."
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/powercontrol/PowerManager.kt",
+      "op": "insert",
+      "position": "before",
+      "anchor": "            else -> {\n                Timber.tag(\"PowerManager\").w(\"No performance driver available\")\n                NoOpPerformanceDriver()\n            }",
+      "insert": "            app.gamenative.powercontrol.SuShell.checkRoot() -> {\n                Timber.tag(\"PowerManager\").i(\"Using the PServer driver over Magisk su\")\n                PServerDriver(appContext, app.gamenative.powercontrol.SuShell.create())\n            }",
+      "marker": "su-selection",
+      "description": "Falls back to Magisk su when the device has neither the Samsung SDK nor the PServer service."
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/powercontrol/PowerManager.kt",
+      "op": "insert",
+      "position": "after",
+      "anchor": "    fun getDriverDefaultProfile(): PowerProfile = driver.getDefaultProfile()",
+      "insert": "    /** True when a driver owns the clocks, i.e. the performance controls can act. */\n    val rootGranted: Boolean\n        get() = ::driver.isInitialized && driver.isDriverSupported()\n\n    /** Short driver name for the launcher's performance section. */\n    val driverLabel: String\n        get() = when {\n            !::driver.isInitialized -> \"未初始化\"\n            driver is SamsungPerformanceDriver -> \"Samsung SDK\"\n            driver is PServerDriver -> \"Root\"\n            else -> \"不可用\"\n        }",
+      "marker": "driver-status",
+      "description": "Exposes the selected driver so the UI can say whether performance mode is usable."
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/ui/screen/xserver/XServerScreen.kt",
+      "op": "replace",
+      "anchor": "        if (ContainerUtils.isAbsoluteWindowsPath(executablePath)) {\n            return \"winhandler.exe \\\"$executablePath\\\"\"\n        }",
+      "replace": "        if (ContainerUtils.isAbsoluteWindowsPath(executablePath)) {\n            // An Aarch64 PE runs directly: winhandler.exe would only add an x86 shim in front of it.\n            val arm64Command = app.gamenative.ui.screen.xserver.DirectLaunch.directCommand(container, executablePath)\n            if (arm64Command != null) {\n                app.gamenative.ui.screen.xserver.DirectLaunch.hostFile(container, executablePath)\n                    ?.parentFile?.let { guestProgramLauncherComponent.workingDir = it }\n                Timber.tag(\"XServerScreen\").i(\"direct launch: %s\", executablePath)\n                return arm64Command\n            }\n            return \"winhandler.exe \\\"$executablePath\\\"\"\n        }",
+      "marker": "direct-launch",
+      "description": "Native ARM64 client starts without winhandler.exe; non-ARM64 executables keep the upstream path."
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/ui/screen/xserver/XServerScreen.kt",
+      "op": "replace",
+      "anchor": "        gameExecutable = \"wine explorer /desktop=shell,\" + xServer.screenInfo + \" \" +\n            getWineStartCommand(context, appId, container, bootToContainer, testGraphics, appLaunchInfo, envVars, guestProgramLauncherComponent, gameSource, offline) +\n            (if (finalExecArgs.isNotEmpty()) \" $finalExecArgs\" else \"\")",
+      "replace": "        val wowDirectCommand = getWineStartCommand(\n            context, appId, container, bootToContainer, testGraphics, appLaunchInfo,\n            envVars, guestProgramLauncherComponent, gameSource, offline,\n        )\n        gameExecutable = \"wine explorer /desktop=shell,\" + xServer.screenInfo + \" \" +\n            app.gamenative.ui.screen.wow.WoWLaunchHook.wrap(context, appId, container, wowDirectCommand) +\n            (if (finalExecArgs.isNotEmpty()) \" $finalExecArgs\" else \"\")",
+      "marker": "login-hook",
+      "description": "Browser Battle.net sign-in replaces the direct command when the launcher enabled it."
+    },
+    {
+      "file": "app/src/main/java/com/winlator/container/Container.java",
+      "op": "replace",
+      "anchor": "    public static final String[] MEDIACONV_ENV_VARS = {\n            \"MEDIACONV_AUDIO_DUMP_FILE=/data/data/app.gamenative/files/imagefs/home/xuser/audio.dmp\",\n            \"MEDIACONV_VIDEO_DUMP_FILE=/data/data/app.gamenative/files/imagefs/home/xuser/video.dmp\",\n            \"MEDIACONV_VIDEO_TRANSCODED_FILE=/data/data/app.gamenative/files/imagefs/home/xuser/transcoded.mkv\",\n            \"MEDIACONV_AUDIO_TRANSCODED_FILE=/data/data/app.gamenative/files/imagefs/home/xuser/transcoded.wav\",\n            \"MEDIACONV_BLANK_AUDIO_FILE=/data/data/app.gamenative/files/imagefs/home/xuser/blank.wav\",\n            \"MEDIACONV_BLANK_VIDEO_FILE=/data/data/app.gamenative/files/imagefs/home/xuser/blank.mkv\",\n    };",
+      "replace": "    public static final String APP_FILES_DIR = \"/data/data/\" + app.gamenative.BuildConfig.APPLICATION_ID + \"/files\";\n    public static final String[] MEDIACONV_ENV_VARS = {\n            \"MEDIACONV_AUDIO_DUMP_FILE=\" + APP_FILES_DIR + \"/imagefs/home/xuser/audio.dmp\",\n            \"MEDIACONV_VIDEO_DUMP_FILE=\" + APP_FILES_DIR + \"/imagefs/home/xuser/video.dmp\",\n            \"MEDIACONV_VIDEO_TRANSCODED_FILE=\" + APP_FILES_DIR + \"/imagefs/home/xuser/transcoded.mkv\",\n            \"MEDIACONV_AUDIO_TRANSCODED_FILE=\" + APP_FILES_DIR + \"/imagefs/home/xuser/transcoded.wav\",\n            \"MEDIACONV_BLANK_AUDIO_FILE=\" + APP_FILES_DIR + \"/imagefs/home/xuser/blank.wav\",\n            \"MEDIACONV_BLANK_VIDEO_FILE=\" + APP_FILES_DIR + \"/imagefs/home/xuser/blank.mkv\",\n    };",
+      "marker": "media-paths",
+      "description": "Media conversion temp files follow the real package id.",
+      "insert": ""
+    },
+    {
+      "file": "app/src/main/java/com/winlator/container/Container.java",
+      "op": "replace",
+      "anchor": "    public static final String DEFAULT_DRIVES = \"D:\"+Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)+\"E:/data/data/app.gamenative/storage\";",
+      "replace": "    public static final String DEFAULT_DRIVES = \"D:\"+Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)+\"E:/data/data/\" + app.gamenative.BuildConfig.APPLICATION_ID + \"/storage\";",
+      "marker": "default-drives",
+      "description": "The default E: drive points at this package's private storage.",
+      "insert": ""
+    },
+    {
+      "file": "app/src/main/cpp/evshim/evshim.c",
+      "op": "replace",
+      "anchor": "        base = \"/data/data/app.gamenative/files\";",
+      "replace": "        base = \"/data/data/app.wowforever/files\";",
+      "marker": "evshim-base",
+      "description": "The shim's fallback directory follows the dedicated package id."
+    },
+    {
+      "file": "app/src/main/java/com/winlator/xenvironment/components/BionicProgramLauncherComponent.java",
+      "op": "insert",
+      "position": "after",
+      "anchor": "        envVars.put(\"EVSHIM_WINE\", 1);",
+      "insert": "        // The shim must find the same gamepad_shm the app mounted, whatever the package id is.\n        envVars.put(\"EVSHIM_BASE_PATH\", context.getFilesDir().getAbsolutePath());",
+      "marker": "evshim-base-path",
+      "description": "Publishes the real files dir to evshim instead of relying on its compiled-in fallback."
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/CrashHandler.kt",
+      "op": "replace",
+      "anchor": " * File location: /<user storage>/Android/data/app.gamenative/files/crash_logs/",
+      "replace": " * File location: /<user storage>/Android/data/<applicationId>/files/crash_logs/",
+      "marker": "crash-path-doc",
+      "description": "The crash log path in the doc comment no longer names the upstream package."
+    },
+    {
+      "file": "app/build.gradle.kts",
+      "op": "replace",
+      "anchor": "    externalNativeBuild {\n        cmake {\n            path = file(\"../snappy-java/upstream/android/CMakeLists.txt\")\n            version = \"3.22.1\"\n        }\n    }",
+      "replace": "    // The Kotlin/JVM half of the build (compile + unit tests) needs no NDK; -PwowNoNative skips the\n    // one CMake target so a host without a usable Android NDK can still run those checks.\n    if (!project.hasProperty(\"wowNoNative\")) {\n        externalNativeBuild {\n            cmake {\n                path = file(\"../snappy-java/upstream/android/CMakeLists.txt\")\n                version = \"3.22.1\"\n            }\n        }\n    }",
+      "marker": "no-native-switch",
+      "description": "Adds -PwowNoNative so compile/unit-test checks work on hosts without the NDK."
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/ui/screen/xserver/XServerScreen.kt",
+      "op": "insert",
+      "position": "after",
+      "anchor": "                            PowerManager.autoStart(container.rootDir)",
+      "insert": "                            if (appId == app.gamenative.ui.screen.wow.WoWLaunchHook.CONTAINER_ID) {\n                                app.gamenative.powercontrol.WoWPerfRuntime.start(\n                                    context,\n                                    app.gamenative.powercontrol.WoWPerfSettings.mode(context),\n                                )\n                                app.gamenative.powercontrol.ThermalGuard.configure(\n                                    app.gamenative.powercontrol.WoWPerfSettings.thermalGuard(context),\n                                    app.gamenative.powercontrol.WoWPerfSettings.threshold(context),\n                                )\n                                app.gamenative.powercontrol.ThermalGuard.start(context)\n                            }",
+      "marker": "wow-perf-start",
+      "description": "Starts the Wow extras (force flags, map count, capacity pinning) and the thermal guard with the power driver."
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/PluviaApp.kt",
+      "op": "insert",
+      "position": "after",
+      "anchor": "        var touchpadView: TouchpadView? = null",
+      "insert": "        /** The ported on-screen surface, used instead of [inputControlsView] when wow_input_surface is on. */\n        var wowInputControls: app.gamenative.wow.input.OnScreenControls? = null",
+      "marker": "wow-input-field",
+      "description": "Holds the ported surface so teardown and the editor can reach it."
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/PluviaApp.kt",
+      "op": "insert",
+      "position": "after",
+      "anchor": "            touchpadView = null",
+      "insert": "            wowInputControls = null",
+      "marker": "wow-input-teardown",
+      "description": "Drops the surface with the rest of the in-game views."
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/PluviaApp.kt",
+      "op": "insert",
+      "position": "after",
+      "anchor": "            // Stop performance driver\n            PowerManager.stop()",
+      "insert": "            runCatching { app.gamenative.powercontrol.WoWPerfRuntime.stop(null) }\n            runCatching { app.gamenative.powercontrol.ThermalGuard.stop() }",
+      "marker": "wow-perf-teardown",
+      "description": "Restores the Wow sysfs extras even when teardown does not go through the launcher callback."
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/ui/screen/xserver/XServerScreen.kt",
+      "op": "replace",
+      "anchor": "                PluviaApp.touchpadView = TouchpadView(context, getxServer(), PrefManager.getBoolean(\"capture_pointer_on_external_mouse\", true))",
+      "replace": "                val wowInputSurface = app.gamenative.wow.input.WoWInputHost.enabled(context)\n                PluviaApp.touchpadView = if (wowInputSurface) null else TouchpadView(context, getxServer(), PrefManager.getBoolean(\"capture_pointer_on_external_mouse\", true))",
+      "marker": "input-surface-switch",
+      "description": "Chooses the ported surface; the legacy touchpad is not created at all in that mode."
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/ui/screen/xserver/XServerScreen.kt",
+      "op": "replace",
+      "anchor": "            PluviaApp.inputControlsView = icView",
+      "replace": "            Timber.i(\"wow: XServer screen init, inputSurface=%s\", app.gamenative.wow.input.WoWInputHost.enabled(context))\n            val wowControls = if (app.gamenative.wow.input.WoWInputHost.enabled(context)) {\n                runCatching {\n                    app.gamenative.wow.input.WoWInputHost.create(\n                        context = context,\n                        xServer = { runCatching { xServerView.getxServer() }.getOrNull() },\n                        winHandler = { runCatching { xServerView.getxServer().winHandler }.getOrNull() },\n                        onKeyboard = { icView.post { imm.toggleSoftInput(InputMethodManager.SHOW_FORCED, 0) } },\n                        onMenu = { ui.showQuickMenu = true },\n                        onQuickAccess = { ui.showQuickMenu = true },\n                    )\n                }.onFailure {\n                    Timber.e(it, \"wow input surface failed; falling back to InputControlsView\")\n                    app.gamenative.utils.WowRunLog.append(\"input surface failed: \" + android.util.Log.getStackTraceString(it))\n                }.getOrNull()\n            } else null\n            PluviaApp.inputControlsView = if (wowControls != null) null else icView\n            PluviaApp.wowInputControls = wowControls",
+      "marker": "input-controls-field",
+      "description": "The legacy controls view stays out of PluviaApp when the ported surface is active."
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/ui/screen/xserver/XServerScreen.kt",
+      "op": "replace",
+      "anchor": "            if (isPortrait) {\n                val controlsContainer = FrameLayout(context).apply {\n                    setBackgroundColor(Color.BLACK)\n                }\n                mainRoot.addView(controlsContainer, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, controlsHeightPortrait))\n                controlsContainer.addView(icView)\n            } else {\n                frameLayout.addView(icView)\n            }",
+      "replace": "            if (wowControls != null) {\n                frameLayout.addView(\n                    wowControls,\n                    FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT),\n                )\n            } else if (isPortrait) {\n                val controlsContainer = FrameLayout(context).apply {\n                    setBackgroundColor(Color.BLACK)\n                }\n                mainRoot.addView(controlsContainer, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, controlsHeightPortrait))\n                controlsContainer.addView(icView)\n            } else {\n                frameLayout.addView(icView)\n            }",
+      "marker": "input-surface-view",
+      "description": "Adds the ported surface to the game frame instead of the legacy controls view."
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/ui/screen/xserver/XServerScreen.kt",
+      "op": "replace",
+      "anchor": "    val onQuickMenuItemSelected: (Int) -> Boolean = { itemId ->\n        when (itemId) {",
+      "replace": "    var wowEditorVisible by remember { mutableStateOf(false) }\n    val onQuickMenuItemSelected: (Int) -> Boolean = { itemId ->\n        if (itemId == QuickMenuAction.EDIT_CONTROLS &&\n            PrefManager.getBoolean(app.gamenative.wow.input.WoWInputHost.PREF, true)\n        ) {\n            ui.keepPausedForEditor = true\n            wowEditorVisible = true\n            true\n        } else when (itemId) {",
+      "marker": "input-edit-route",
+      "description": "QuickMenu's edit action opens the ported layout editor instead of the legacy element editor."
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/ui/screen/xserver/XServerScreen.kt",
+      "op": "insert",
+      "position": "before",
+      "anchor": "        QuickMenu(\n            isVisible = ui.showQuickMenu,",
+      "insert": "        if (wowEditorVisible) {\n            app.gamenative.wow.input.InputSurfaceDialog(\n                profile = app.gamenative.wow.input.InputProfile.GAME,\n                role = app.gamenative.wow.input.InputRole.PRIMARY,\n                onDismiss = {\n                    wowEditorVisible = false\n                    PluviaApp.wowInputControls?.let { app.gamenative.wow.input.WoWInputHost.reload(context, it) }\n                    ui.keepPausedForEditor = false\n                    resumeIfAllowedAfterOverlay()\n                },\n                onChanged = {\n                    PluviaApp.wowInputControls?.let { app.gamenative.wow.input.WoWInputHost.reload(context, it) }\n                },\n                onDebugExport = {\n                    PluviaApp.wowInputControls?.let { app.gamenative.wow.input.WoWInputHost.exportLayoutDebug(context, it) }\n                },\n            )\n        }\n",
+      "marker": "input-editor-dialog",
+      "description": "Compose dialog for the ported layout editor, driven from QuickMenu."
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/ui/screen/xserver/XServerScreen.kt",
+      "op": "replace",
+      "anchor": "            true\n        } else when (itemId) {",
+      "replace": "            true\n        } else if (itemId == QuickMenuAction.INPUT_CONTROLS &&\n            PrefManager.getBoolean(app.gamenative.wow.input.WoWInputHost.PREF, true)\n        ) {\n            ui.areControlsVisible = !ui.areControlsVisible\n            PluviaApp.wowInputControls?.visibility = if (ui.areControlsVisible) View.VISIBLE else View.GONE\n            true\n        } else when (itemId) {",
+      "marker": "input-controls-toggle",
+      "description": "Menu's show/hide controls action drives the ported surface, since the legacy view is not in the tree."
+    },
+    {
+      "file": "app/build.gradle.kts",
+      "op": "insert",
+      "position": "before",
+      "anchor": "        create(\"pluvia\") {",
+      "insert": "        // Pinned debug key from the repository, so local and CI builds install over each other.\n        // Not named \"debug\": AGP already owns a SigningConfig with that name.\n        create(\"stableDebug\") {\n            storeFile = rootProject.file(\"keystores/debug.keystore\")\n            storePassword = \"android\"\n            keyAlias = \"androiddebugkey\"\n            keyPassword = \"android\"\n        }",
+      "marker": "stable-debug-signing",
+      "description": "Debug builds use the keystore committed to the suite instead of each machine's ~/.android key."
+    },
+    {
+      "file": "app/build.gradle.kts",
+      "op": "replace",
+      "anchor": "        debug {\n            isDebuggable = true\n            isMinifyEnabled = false\n            isShrinkResources = false\n            signingConfig = signingConfigs.getByName(\"debug\")\n        }",
+      "replace": "        debug {\n            isDebuggable = true\n            isMinifyEnabled = false\n            isShrinkResources = false\n            signingConfig = signingConfigs.getByName(if (keystoreProperties != null) \"pluvia\" else \"stableDebug\")\n        }",
+      "marker": "debug-signing",
+      "description": "Pinned debug key, unless the release keystore is configured."
+    },
+    {
+      "file": "app/src/main/AndroidManifest.xml",
+      "op": "insert",
+      "anchor": "<uses-permission android:name=\"android.permission.REQUEST_INSTALL_PACKAGES\" />",
+      "insert": "\n\n    <!-- WOW-MANAGE-STORAGE -->\n    <uses-permission android:name=\"android.permission.MANAGE_EXTERNAL_STORAGE\" tools:ignore=\"ScopedStorage\" />\n",
+      "marker": "WOW-MANAGE-STORAGE",
+      "description": "Declare All-files access so Android 11+ Settings can grant MANAGE_EXTERNAL_STORAGE; without it the toggle is absent and the grant button is a no-op."
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/MainActivity.kt",
+      "op": "insert",
+      "anchor": "        super.onCreate(savedInstanceState)",
+      "insert": "\n        // WOW run-log-install\n        app.gamenative.utils.WowRunLog.install(this)",
+      "marker": "WOW run-log-install",
+      "description": "Install the run/crash log before any UI so a first-run crash leaves the last milestone in Download/wow-run.log."
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/ui/screen/xserver/XServerScreen.kt",
+      "op": "insert",
+      "anchor": "    val container = remember(appId) {\n        ContainerUtils.getContainer(context, appId)\n    }",
+      "insert": "\n        // WOW xs-container\n        app.gamenative.utils.WowRunLog.append(\"xs: container loaded\")",
+      "marker": "xs-container",
+      "description": "milestone"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/ui/screen/xserver/XServerScreen.kt",
+      "op": "insert",
+      "anchor": "    val ui = remember { XServerScreenState(container, context) }",
+      "insert": "\n        // WOW xs-state\n        app.gamenative.utils.WowRunLog.append(\"xs: state ready\")",
+      "marker": "xs-state",
+      "description": "milestone"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/ui/screen/xserver/XServerScreen.kt",
+      "op": "insert",
+      "anchor": "    val isX11Display = sessionDisplay == SessionDisplay.X11\n    val isGamescopeSession = sessionDisplay == SessionDisplay.GAMESCOPE",
+      "insert": "\n        // WOW xs-display\n        app.gamenative.utils.WowRunLog.append(\"xs: display chosen\")",
+      "marker": "xs-display",
+      "description": "milestone"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/ui/screen/xserver/XServerScreen.kt",
+      "op": "insert",
+      "anchor": "            val xServerToUse = existingXServer ?: XServer(\n                ScreenInfo(xServerState.value.screenSize),\n                usrGlibc,\n                mouseDragCompatibility,\n            )",
+      "insert": "\n        // WOW xs-xserver\n        app.gamenative.utils.WowRunLog.append(\"xs: before XServer()\")",
+      "marker": "xs-xserver",
+      "description": "milestone"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/ui/screen/xserver/XServerScreen.kt",
+      "op": "insert",
+      "anchor": "    Timber.i(\"Applying general patches\")",
+      "insert": "\n    // WOW xs-patch-start\n    app.gamenative.utils.WowRunLog.append(\"patches: begin\")",
+      "marker": "xs-patch-start",
+      "description": "milestone"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/ui/screen/xserver/XServerScreen.kt",
+      "op": "insert",
+      "anchor": "        containerManager.extractContainerPatternCommon(rootDir, onExtractFileListener)",
+      "insert": "\n    // WOW xs-patch-common\n    app.gamenative.utils.WowRunLog.append(\"patches: common done\")",
+      "marker": "xs-patch-common",
+      "description": "milestone"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/ui/screen/xserver/XServerScreen.kt",
+      "op": "insert",
+      "anchor": "        containerManager.extractContainerPatternFile(container.wineVersion, contentsManager, container.rootDir, onExtractFileListener)",
+      "insert": "\n    // WOW xs-patch-wine\n    app.gamenative.utils.WowRunLog.append(\"patches: wine template done\")",
+      "marker": "xs-patch-wine",
+      "description": "milestone"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/ui/screen/xserver/XServerScreen.kt",
+      "op": "insert",
+      "anchor": "    WineUtils.applySystemTweaks(context, wineInfo)",
+      "insert": "\n    // WOW xs-patch-tweaks\n    app.gamenative.utils.WowRunLog.append(\"patches: system tweaks done\")",
+      "marker": "xs-patch-tweaks",
+      "description": "milestone"
+    },
+    {
+      "file": "app/src/main/java/com/winlator/core/SharedComponents.java",
+      "op": "insert",
+      "anchor": "        File sharedDir = getSharedComponentDir(context, componentId);",
+      "insert": "\n        // WOW shared-dir\n        app.gamenative.utils.WowRunLog.INSTANCE.append(\"shared: dir resolved\");",
+      "marker": "shared-dir",
+      "description": "milestone",
+      "position": "after"
+    },
+    {
+      "file": "app/src/main/java/com/winlator/core/SharedComponents.java",
+      "op": "insert",
+      "anchor": "            if (!marker.isFile() || !sourceIdentity.equals(FileUtils.readString(marker))) {",
+      "insert": "\n            // WOW shared-delete\n            app.gamenative.utils.WowRunLog.INSTANCE.append(\"shared: deleting stale dir\");",
+      "marker": "shared-delete",
+      "description": "milestone",
+      "position": "before"
+    },
+    {
+      "file": "app/src/main/java/com/winlator/core/SharedComponents.java",
+      "op": "insert",
+      "anchor": "                boolean extracted = assetFile != null\n                        ? TarCompressorUtils.extract(type, context, assetFile, sharedDir)\n                        : TarCompressorUtils.extract(type, sourceFile, sharedDir);",
+      "insert": "\n                // WOW shared-extract\n                app.gamenative.utils.WowRunLog.INSTANCE.append(\"shared: extract result=\" + extracted);",
+      "marker": "shared-extract",
+      "description": "milestone",
+      "position": "after"
+    },
+    {
+      "file": "app/src/main/java/com/winlator/core/SharedComponents.java",
+      "op": "insert",
+      "anchor": "        return materialize(sharedDir, destDir, onExtractFileListener);",
+      "insert": "\n        // WOW shared-materialize\n        app.gamenative.utils.WowRunLog.INSTANCE.append(\"shared: materializing\");",
+      "marker": "shared-materialize",
+      "description": "milestone",
+      "position": "before"
+    },
+    {
+      "file": "app/src/main/java/com/winlator/container/ContainerManager.java",
+      "op": "insert",
+      "position": "after",
+      "anchor": "    public boolean extractContainerPatternCommon(File containerDir, OnExtractFileListener onExtractFileListener) {",
+      "insert": "\n        // WOW cm-begin\n        app.gamenative.utils.WowRunLog.INSTANCE.append(\"common: begin\");",
+      "marker": "cm-begin",
+      "description": "milestone"
+    },
+    {
+      "file": "app/src/main/java/com/winlator/container/ContainerManager.java",
+      "op": "insert",
+      "position": "after",
+      "anchor": "        if (componentFile == null) {\n            Log.d(\"Extraction\", \"Using bundled asset for container_pattern_common\");",
+      "insert": "\n        // WOW cm-file\n        app.gamenative.utils.WowRunLog.INSTANCE.append(\"common: bundled fallback\");",
+      "marker": "cm-file",
+      "description": "milestone"
+    },
+    {
+      "file": "app/src/main/java/com/winlator/container/ContainerManager.java",
+      "op": "insert",
+      "position": "before",
+      "anchor": "        return SharedComponents.extractAndLink(context, \"container_pattern_common\", TarCompressorUtils.Type.ZSTD, \"container_pattern_common.tzst\", containerDir, onExtractFileListener);",
+      "insert": "\n        // WOW cm-bundled-extract\n        app.gamenative.utils.WowRunLog.INSTANCE.append(\"common: extracting bundled\");",
+      "marker": "cm-bundled-extract",
+      "description": "milestone"
+    },
+    {
+      "file": "app/src/main/java/com/winlator/container/ContainerManager.java",
+      "op": "insert",
+      "position": "before",
+      "anchor": "            return SharedComponents.extractAndLink(context, \"container_pattern_common\", TarCompressorUtils.Type.ZSTD, componentFile, containerDir, onExtractFileListener);",
+      "insert": "\n        // WOW cm-file-extract\n        app.gamenative.utils.WowRunLog.INSTANCE.append(\"common: extracting cached\");",
+      "marker": "cm-file-extract",
+      "description": "milestone"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/PluviaApp.kt",
+      "op": "insert",
+      "anchor": "        CrashHandler.initialize(this)",
+      "insert": "\n        // WOW wow-run-log-app\n        app.gamenative.utils.WowRunLog.install(this)",
+      "marker": "wow-run-log-app",
+      "description": "Install run/crash log last so it wraps CrashHandler and survives its failures."
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/ui/screen/xserver/XServerScreen.kt",
+      "op": "replace",
+      "anchor": "            touchpadHost.addView(PluviaApp.touchpadView)",
+      "replace": "            // WOW touchpad-add-null-safe\n            PluviaApp.touchpadView?.let { touchpadHost.addView(it) }",
+      "marker": "touchpad-add-null-safe",
+      "description": "The ported input surface sets touchpadView to null; upstream addView(null) throws."
+    },
+    {
+      "file": "app/src/main/java/com/winlator/core/SharedComponents.java",
+      "op": "insert",
+      "position": "before",
+      "anchor": "                boolean extracted = assetFile != null",
+      "insert": "\n                // WOW shared-space\n                app.gamenative.utils.WowRunLog.INSTANCE.append(\"shared: dir=\" + sharedDir + \" free=\" + sharedDir.getUsableSpace());",
+      "marker": "shared-space",
+      "description": "diagnostics"
+    },
+    {
+      "file": "app/src/main/java/com/winlator/core/TarCompressorUtils.java",
+      "op": "replace",
+      "anchor": "        catch (IOException e) {\n            e.printStackTrace();\n            return false;\n        }",
+      "insert": "\n            // WOW tar-io-log\n            app.gamenative.utils.WowRunLog.INSTANCE.append(\"extract IOException: \" + android.util.Log.getStackTraceString(e));",
+      "marker": "tar-io-log",
+      "description": "diagnostics",
+      "replace": "        catch (IOException e) {\n            e.printStackTrace();\n            // WOW tar-io-log\n            app.gamenative.utils.WowRunLog.INSTANCE.append(\"extract IOException: \" + android.util.Log.getStackTraceString(e));\n            return false;\n        }"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/ui/screen/xserver/XServerScreen.kt",
+      "op": "insert",
+      "anchor": "    ProcessHelper.addDebugCallback { line ->\n        GuestOutputTail.append(line)",
+      "insert": "\n        // WOW guest-output-mirror\n        app.gamenative.utils.WowRunLog.appendGuest(line)",
+      "marker": "guest-output-mirror",
+      "description": "Mirror guest stdout/stderr to Download/wow-guest.log for first-run diagnosis."
+    },
+    {
+      "file": "app/build.gradle.kts",
+      "op": "replace",
+      "anchor": "        versionCode = 308",
+      "replace": "        versionCode = 312",
+      "marker": "wow-version-code",
+      "description": "Bump versionCode when the tree already carries an integrated value.",
+      "skip_if_absent": true
+    },
+    {
+      "file": "app/build.gradle.kts",
+      "op": "replace",
+      "anchor": "        versionName = \"3.0.0-wow9\"",
+      "replace": "        versionName = \"3.0.0-wow13\"",
+      "marker": "wow-version-name",
+      "description": "Bump versionName when the tree already carries an integrated value.",
+      "skip_if_absent": true
+    },
+    {
+      "file": "app/build.gradle.kts",
+      "op": "replace",
+      "anchor": "        versionCode = 311",
+      "replace": "        versionCode = 312",
+      "marker": "wow-version-code",
+      "description": "Bump an already-integrated versionCode.",
+      "skip_if_absent": true
+    },
+    {
+      "file": "app/build.gradle.kts",
+      "op": "replace",
+      "anchor": "        versionName = \"3.0.0-wow12\"",
+      "replace": "        versionName = \"3.0.0-wow13\"",
+      "marker": "wow-version-name",
+      "description": "Bump an already-integrated versionName.",
+      "skip_if_absent": true
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/ui/screen/xserver/XServerScreen.kt",
+      "op": "insert",
+      "anchor": "            PluviaApp.inputControlsView = if (wowControls != null) null else icView\n            PluviaApp.wowInputControls = wowControls\n",
+      "insert": "            // WOW touch-passthrough\n            wowControls?.onTouchMiss = { event ->\n                app.gamenative.wow.input.WoWTouchPassthrough.forward(\n                    xServerView.getxServer(), wowControls.width, wowControls.height, event,\n                )\n            }\n",
+      "marker": "touch-passthrough",
+      "description": "Forward touches that miss the ported controls to the X server."
+    },
+    {
+      "file": "app/build.gradle.kts",
+      "op": "replace",
+      "anchor": "        versionCode = 312",
+      "replace": "        versionCode = 313",
+      "marker": "wow-version-code",
+      "description": "Bump an already-integrated versionCode (superseded by the 323 bump).",
+      "skip_if_absent": true
+    },
+    {
+      "file": "app/build.gradle.kts",
+      "op": "replace",
+      "anchor": "        versionName = \"3.0.0-wow13\"",
+      "replace": "        versionName = \"3.0.0-wow14\"",
+      "marker": "wow-version-name",
+      "description": "Bump an already-integrated versionName (superseded by the wow24 bump).",
+      "skip_if_absent": true
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/ui/screen/xserver/XServerScreen.kt",
+      "op": "replace",
+      "anchor": "                if (isPortrait) {\n                    ui.gameRoot?.dispatchTouchEvent(event)\n                } else {\n                    val controlsHandled = if (ui.areControlsVisible) {\n                        PluviaApp.inputControlsView?.onTouchEvent(event) ?: false\n                    } else {\n                        false\n                    }\n                    if (!controlsHandled) {\n                        PluviaApp.touchpadView?.onTouchEvent(event)\n                    }\n                }\n",
+      "replace": "                // WOW interop-input: Compose's pointerInteropFilter intercepts every touch before\n                // the AndroidView child, so the ported surface must be routed here explicitly.\n                val wowControls = PluviaApp.wowInputControls\n                if (wowControls != null) {\n                    wowControls.dispatchTouchEvent(event)\n                } else if (isPortrait) {\n                    ui.gameRoot?.dispatchTouchEvent(event)\n                } else {\n                    val controlsHandled = if (ui.areControlsVisible) {\n                        PluviaApp.inputControlsView?.onTouchEvent(event) ?: false\n                    } else {\n                        false\n                    }\n                    if (!controlsHandled) {\n                        PluviaApp.touchpadView?.onTouchEvent(event)\n                    }\n                }\n",
+      "marker": "interop-input",
+      "description": "Route Compose-intercepted touches to the ported input surface."
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/ui/screen/xserver/XServerScreen.kt",
+      "op": "replace",
+      "anchor": "    val onForceCloseApp: (SteamEvent.ForceCloseApp) -> Unit = {\n        Timber.i(\"onForceCloseApp\")\n        exit(ui.xServerView!!.getxServer().winHandler, ui.frameRating, currentAppInfo, container, appId, onExit, navigateBack, \"force_close\")\n    }\n",
+      "replace": "    val onForceCloseApp: (SteamEvent.ForceCloseApp) -> Unit = {\n        // WOW force-close-guard: a stale browser-login failure must not kill a game that already runs.\n        Timber.w(\"onForceCloseApp ignored for dedicated WoW session\")\n    }\n",
+      "marker": "force-close-guard",
+      "description": "Do not let a stale login failure force-close the running WoW session."
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/ui/screen/wow/WowClientDownloader.kt",
+      "op": "replace",
+      "anchor": "    internal val KNOWN_BUILDS = listOf(\n        KnownBuild(\"1.60.1.70959\", \"ad887adcf63b8746155dd40e1930b80f\", \"96bea67d7d87c3dacb917be74097eaa6\"),\n",
+      "replace": "    internal val KNOWN_BUILDS = listOf(\n        KnownBuild(\"1.60.1.71309\", \"666c7832e5a35439957638c4004bca20\", \"d62668fcba550c5f435c22a6ae12f861\"),\n        KnownBuild(\"1.60.1.71139\", \"7a16decda3672d84db0d34d0784fda98\", \"bc770ae1ebe031a20b2866af12988469\"),\n        KnownBuild(\"1.60.1.71091\", \"3cd52a7a64f9bad078020b1e95af8a00\", \"651a4e9b0149724f49856404b405355e\"),\n        KnownBuild(\"1.60.1.71037\", \"0acab1e6aa41b46165d2ca66853b417b\", \"36baf7539c6f6c557bfe541f165a77b0\"),\n        KnownBuild(\"1.60.1.70959\", \"ad887adcf63b8746155dd40e1930b80f\", \"96bea67d7d87c3dacb917be74097eaa6\"),\n",
+      "marker": "known-builds-latest",
+      "description": "Expose the newest WoW Forever ARM64 builds in the rollback picker."
+    },
+    {
+      "file": "app/build.gradle.kts",
+      "op": "replace",
+      "anchor": "        // Exposes the openxr_loader_for_android AAR's native headers/lib to CMake, for the\n        // (not yet wired into the default build — see xrimmersive/CMakeLists.txt) immersive\n        // VR native module.\n        prefab = true",
+      "replace": "        // Prefab is only needed by the not-yet-wired xrimmersive module; the default native\n        // build consumes no prefab packages, and its CLI artifact is unreachable offline.\n        prefab = false",
+      "marker": "wow-prefab-off",
+      "description": "Drop the prefab CLI dependency: only the unwired VR module would consume prefab packages."
+    },
+    {
+      "file": "settings.gradle.kts",
+      "op": "replace",
+      "anchor": "    repositories {\n        google()\n        mavenCentral()\n        maven { url = uri(\"https://central.sonatype.com/repository/maven-snapshots/\") } // JavaSteam",
+      "replace": "    repositories {\n        // Aliyun mirrors first: this host reaches maven.aliyun.com but not mavenCentral()/dl.google.com.\n        maven { url = uri(\"https://maven.aliyun.com/repository/google\") }\n        maven { url = uri(\"https://maven.aliyun.com/repository/central\") }\n        google()\n        mavenCentral()\n        maven { url = uri(\"https://central.sonatype.com/repository/maven-snapshots/\") } // JavaSteam",
+      "marker": "wow-maven-mirrors",
+      "description": "Prefixed dependency repositories with reachable Aliyun mirrors; upstream repos stay as fallback."
+    }
+  ]
+}

@@ -1,0 +1,35 @@
+# DroidDeck tracked input-layer files: upstream path (in src/wow-arm/droiddeck) TAB overlay path (in overlay/).
+# Every line must exist at the pinned ref; a missing upstream file stops the sync for a manual decision.
+# Files NOT listed here (WoWInputSink, WoWInputHost, WoWInputPrefs, WoWInputMigration, WoWTouchPassthrough,
+# InputSink) are the adaptation layer: wholly owned by this suite, never overwritten by a sync.
+app/src/main/java/com/droiddeck/launcher/ui/InputActionEditor.kt	app/src/main/java/app/gamenative/wow/input/InputActionEditor.kt
+app/src/main/java/com/droiddeck/launcher/ui/InputBindingWidgets.kt	app/src/main/java/app/gamenative/wow/input/InputBindingWidgets.kt
+app/src/main/java/com/droiddeck/launcher/input/InputButtonIcons.kt	app/src/main/java/app/gamenative/wow/input/InputButtonIcons.kt
+app/src/main/java/com/droiddeck/launcher/input/InputButtonImages.kt	app/src/main/java/app/gamenative/wow/input/InputButtonImages.kt
+app/src/main/java/com/droiddeck/launcher/ui/InputDisplayContent.kt	app/src/main/java/app/gamenative/wow/input/InputDisplayContent.kt
+app/src/main/java/com/droiddeck/launcher/ui/InputElementProperties.kt	app/src/main/java/app/gamenative/wow/input/InputElementProperties.kt
+app/src/main/java/com/droiddeck/launcher/ui/InputFocus.kt	app/src/main/java/app/gamenative/wow/input/InputFocus.kt
+app/src/main/java/com/droiddeck/launcher/input/InputLayoutFile.kt	app/src/main/java/app/gamenative/wow/input/InputLayoutFile.kt
+app/src/main/java/com/droiddeck/launcher/ui/InputLayoutWidgets.kt	app/src/main/java/app/gamenative/wow/input/InputLayoutWidgets.kt
+app/src/main/java/com/droiddeck/launcher/input/InputLibraries.kt	app/src/main/java/app/gamenative/wow/input/InputLibraries.kt
+app/src/main/java/com/droiddeck/launcher/input/InputLibrary.kt	app/src/main/java/app/gamenative/wow/input/InputLibrary.kt
+app/src/main/java/com/droiddeck/launcher/input/InputProfile.kt	app/src/main/java/app/gamenative/wow/input/InputProfile.kt
+app/src/main/java/com/droiddeck/launcher/input/InputProfiles.kt	app/src/main/java/app/gamenative/wow/input/InputProfiles.kt
+app/src/main/java/com/droiddeck/launcher/ui/InputQuickSettings.kt	app/src/main/java/app/gamenative/wow/input/InputQuickSettings.kt
+app/src/main/java/com/droiddeck/launcher/input/InputRouter.kt	app/src/main/java/app/gamenative/wow/input/InputRouter.kt
+app/src/main/java/com/droiddeck/launcher/ui/InputSettingsPage.kt	app/src/main/java/app/gamenative/wow/input/InputSettingsPage.kt
+app/src/main/java/com/droiddeck/launcher/ui/InputSurfaceDialog.kt	app/src/main/java/app/gamenative/wow/input/InputSurfaceDialog.kt
+app/src/main/java/com/droiddeck/launcher/ui/InputSurfaceEditorView.kt	app/src/main/java/app/gamenative/wow/input/InputSurfaceEditorView.kt
+app/src/main/java/com/droiddeck/launcher/input/InputSurfaceLayout.kt	app/src/main/java/app/gamenative/wow/input/InputSurfaceLayout.kt
+app/src/main/java/com/droiddeck/launcher/input/InputSurfaceSource.kt	app/src/main/java/app/gamenative/wow/input/InputSurfaceSource.kt
+app/src/main/java/com/droiddeck/launcher/ui/InputSurfaceView.kt	app/src/main/java/app/gamenative/wow/input/InputSurfaceView.kt
+app/src/main/java/com/droiddeck/launcher/input/InputTiming.kt	app/src/main/java/app/gamenative/wow/input/InputTiming.kt
+app/src/main/java/com/droiddeck/launcher/input/LegacyScreenKeyMigration.kt	app/src/main/java/app/gamenative/wow/input/LegacyScreenKeyMigration.kt
+app/src/main/java/com/droiddeck/launcher/input/OnScreenControls.kt	app/src/main/java/app/gamenative/wow/input/OnScreenControls.kt
+app/src/main/java/com/droiddeck/launcher/input/OnScreenLayout.kt	app/src/main/java/app/gamenative/wow/input/OnScreenLayout.kt
+app/src/main/java/com/droiddeck/launcher/input/PadKit.kt	app/src/main/java/app/gamenative/wow/input/PadKit.kt
+app/src/main/java/com/droiddeck/launcher/input/PadMouse.kt	app/src/main/java/app/gamenative/wow/input/PadMouse.kt
+app/src/main/java/com/droiddeck/launcher/input/PadState.kt	app/src/main/java/app/gamenative/wow/input/PadState.kt
+app/src/main/java/com/droiddeck/launcher/input/PointerGestures.kt	app/src/main/java/app/gamenative/wow/input/PointerGestures.kt
+app/src/main/java/com/droiddeck/launcher/input/ThrottledRedraw.kt	app/src/main/java/app/gamenative/wow/input/ThrottledRedraw.kt
+app/src/main/java/com/droiddeck/launcher/input/TouchpadGestures.kt	app/src/main/java/app/gamenative/wow/input/TouchpadGestures.kt

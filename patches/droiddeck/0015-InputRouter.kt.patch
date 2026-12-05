@@ -1,0 +1,62 @@
+diff --git a/overlay/app/src/main/java/app/gamenative/wow/input/InputRouter.kt b/overlay/app/src/main/java/app/gamenative/wow/input/InputRouter.kt
+index 6907af4..f15b2bc 100644
+--- a/overlay/app/src/main/java/app/gamenative/wow/input/InputRouter.kt
++++ b/overlay/app/src/main/java/app/gamenative/wow/input/InputRouter.kt
+@@ -1,19 +1,8 @@
+-package com.droiddeck.launcher.input
++package app.gamenative.wow.input
+ 
+ import kotlin.math.abs
+ 
+-interface InputOutput {
+-    fun key(code: Int, down: Boolean)
+-    fun button(code: Int, down: Boolean)
+-    fun pointer(dx: Float, dy: Float)
+-    fun scroll(steps: Int)
+-    fun scrollHorizontal(steps: Int) {}
+-    fun command(command: InputCommand)
+-    fun command(command: InputCommand, role: InputRole) = command(command)
+-    fun requestMotion()
+-}
+-
+-class InputRouter(private val output: InputOutput) {
++class InputRouter(private val output: InputSink, private val onRequestMotion: (() -> Unit)? = null) {
+     private val keys = IntArray(256)
+     private val buttons = IntArray(5)
+     private val channels = ArrayList<Channel>()
+@@ -104,7 +93,7 @@ class InputRouter(private val output: InputOutput) {
+         val steps = wheel.toInt()
+         if (steps != 0) { wheel -= steps; output.scroll(steps) }
+         val horizontalSteps = horizontalWheel.toInt()
+-        if (horizontalSteps != 0) { horizontalWheel -= horizontalSteps; output.scrollHorizontal(horizontalSteps) }
++        if (horizontalSteps != 0) { horizontalWheel -= horizontalSteps; output.scroll(horizontalSteps, horizontal = true) }
+     }
+ 
+     private fun key(code: Int, down: Boolean) {
+@@ -176,7 +165,7 @@ class InputRouter(private val output: InputOutput) {
+         fun wheelSteps(steps: Int) = synchronized(this@InputRouter) {
+             val scroll = action as? InputAction.Scroll
+             if (enabled && !blocked && scroll != null && steps != 0) {
+-                if (scroll.horizontal) output.scrollHorizontal(steps) else output.scroll(steps)
++                output.scroll(steps, scroll.horizontal)
+             }
+         }
+ 
+@@ -234,7 +223,7 @@ class InputRouter(private val output: InputOutput) {
+                         when (a) {
+                             is InputAction.Keys -> if (down) a.codes.forEach { key(it, true) } else a.codes.asReversed().forEach { key(it, false) }
+                             is InputAction.MouseButton -> button(a.code, down)
+-                            is InputAction.Command -> if (!down) output.command(a.command, role)
++                            is InputAction.Command -> if (!down) output.command(a.command)
+                             else -> Unit
+                         }
+                     }
+@@ -244,7 +233,7 @@ class InputRouter(private val output: InputOutput) {
+         }
+ 
+         private fun requestMotion() {
+-            if (!moving && (abs(x) > 0.12f || abs(y) > 0.12f)) { moving = true; output.requestMotion() }
++            if (!moving && (abs(x) > 0.12f || abs(y) > 0.12f)) { moving = true; onRequestMotion?.invoke() }
+         }
+ 
+         private fun direction(at: Int, value: Float, code: Int) {

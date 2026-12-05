@@ -1,0 +1,78 @@
+diff --git a/overlay/app/src/main/java/app/gamenative/wow/input/InputButtonIcons.kt b/overlay/app/src/main/java/app/gamenative/wow/input/InputButtonIcons.kt
+index 8f87c05..357120e 100644
+--- a/overlay/app/src/main/java/app/gamenative/wow/input/InputButtonIcons.kt
++++ b/overlay/app/src/main/java/app/gamenative/wow/input/InputButtonIcons.kt
+@@ -1,37 +1,34 @@
+-package com.droiddeck.launcher.input
++package app.gamenative.wow.input
+ 
+ import android.content.Context
+ import android.graphics.Canvas
+ import android.graphics.Paint
+ import android.graphics.Path
+ import android.graphics.drawable.Drawable
+-import com.droiddeck.launcher.R
++import app.gamenative.R
+ 
+ object InputButtonIcons {
+     // Persisted symbol IDs must not depend on Android resource IDs or overlap Linux key codes.
+     const val MENU = 1001
+     const val KEYBOARD = 1002
+-    const val STEAM = 1003
+     const val QUICK_ACCESS = 1004
+ 
+     fun has(code: Int): Boolean = code in codes
+ 
+     private val keyCodes = listOf(28, 14, 15, 57, 42, 54, 29, 97, 125, 103, 108, 105, 106)
+-    val codes = listOf(MENU, KEYBOARD, STEAM, QUICK_ACCESS) + keyCodes
++    val codes = listOf(MENU, KEYBOARD, QUICK_ACCESS) + keyCodes
+ 
+     fun label(context: Context, code: Int): String = when (code) {
+-        MENU -> context.getString(R.string.touch_droiddeck_menu)
++        MENU -> context.getString(R.string.input_button_menu)
+         KEYBOARD -> context.getString(R.string.drawer_keyboard)
+-        STEAM -> context.getString(R.string.drawer_steam_menu)
+         QUICK_ACCESS -> context.getString(R.string.drawer_open_qam)
+-        else -> pcKeyLabel(context, code)
++        else -> pcKeyLabel(code)
+     }
+ 
+     fun drawable(context: Context, code: Int): Drawable? = when (code) {
+-        MENU -> R.drawable.ic_stat_session
+-        KEYBOARD -> R.drawable.ic_bottom_keyboard
+-        STEAM -> R.drawable.ic_input_steam
+-        QUICK_ACCESS -> R.drawable.ic_input_quick_access
++        MENU -> R.drawable.ic_wow_input_menu
++        KEYBOARD -> R.drawable.ic_wow_input_keyboard
++        QUICK_ACCESS -> R.drawable.ic_wow_input_quick_access
+         else -> null
+     }?.let { context.getDrawable(it)?.mutate() }
+ 
+@@ -179,3 +176,27 @@ object InputButtonIcons {
+         return true
+     }
+ }
++
++
++/** Display label for an evdev key code, used by the layout/binding editors. */
++internal fun pcKeyLabel(code: Int): String = PC_KEY_LABELS[code] ?: code.toString()
++
++internal val PC_KEY_LABELS: Map<Int, String> = buildMap {
++    (2..11).forEach { put(it, ((it - 1) % 10).toString()) }
++    put(12, "-"); put(13, "="); put(14, "Backspace"); put(15, "Tab")
++    "QWERTYUIOP".forEachIndexed { i, c -> put(16 + i, c.toString()) }
++    put(26, "["); put(27, "]"); put(28, "Enter"); put(29, "Ctrl"); put(30, "A"); put(31, "S"); put(32, "D"); put(33, "F")
++    put(34, "G"); put(35, "H"); put(36, "J"); put(37, "K"); put(38, "L"); put(39, ";"); put(40, "'"); put(41, "`")
++    put(42, "Shift"); put(43, "\\"); put(44, "Z"); put(45, "X"); put(46, "C"); put(47, "V"); put(48, "B"); put(49, "N"); put(50, "M")
++    put(51, ","); put(52, "."); put(53, "/"); put(54, "Shift"); put(56, "Alt"); put(57, "Space"); put(58, "Caps")
++    put(1, "Esc"); put(59, "F1"); put(60, "F2"); put(61, "F3"); put(62, "F4"); put(63, "F5"); put(64, "F6")
++    put(65, "F7"); put(66, "F8"); put(67, "F9"); put(68, "F10"); put(87, "F11"); put(88, "F12")
++    put(97, "Ctrl"); put(100, "Alt"); put(102, "Home"); put(103, "Up"); put(104, "PgUp"); put(105, "Left")
++    put(106, "Right"); put(107, "End"); put(108, "Down"); put(109, "PgDn"); put(110, "Ins"); put(111, "Del")
++    put(125, "Super")
++}
++
++internal val PC_MODIFIERS = setOf(42, 54, 29, 97, 56, 100, 125)
++
++/** Ordered evdev codes offered by the key picker. */
++internal val PC_KEY_CHOICES: List<Int> = PC_KEY_LABELS.keys.sorted()

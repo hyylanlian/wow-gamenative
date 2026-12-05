@@ -1,0 +1,71 @@
+diff --git a/overlay/app/src/main/java/app/gamenative/wow/input/InputSurfaceEditorView.kt b/overlay/app/src/main/java/app/gamenative/wow/input/InputSurfaceEditorView.kt
+index 301747d..97a23b9 100644
+--- a/overlay/app/src/main/java/app/gamenative/wow/input/InputSurfaceEditorView.kt
++++ b/overlay/app/src/main/java/app/gamenative/wow/input/InputSurfaceEditorView.kt
+@@ -1,4 +1,4 @@
+-package com.droiddeck.launcher.ui
++package app.gamenative.wow.input
+ 
+ import android.annotation.SuppressLint
+ import android.content.Context
+@@ -11,15 +11,14 @@ import android.view.MotionEvent
+ import android.view.ViewConfiguration
+ import android.view.WindowInsets
+ import android.widget.FrameLayout
+-import com.droiddeck.launcher.input.OnScreenLayout
+-import com.droiddeck.launcher.input.PadKit
+-import com.droiddeck.launcher.input.SavedInputLayout
+-import com.droiddeck.launcher.input.InputSurfaceElement
+-import com.droiddeck.launcher.input.InputSurfaceStyle
+-import com.droiddeck.launcher.input.dpadPiece
+-import com.droiddeck.launcher.input.frame
+-import com.droiddeck.launcher.input.groupOf
+-import com.droiddeck.launcher.input.snapSurfaceElement
++import app.gamenative.wow.input.OnScreenLayout
++import app.gamenative.wow.input.PadKit
++import app.gamenative.wow.input.SavedInputLayout
++import app.gamenative.wow.input.InputSurfaceElement
++import app.gamenative.wow.input.InputSurfaceStyle
++import app.gamenative.wow.input.dpadPiece
++import app.gamenative.wow.input.frame
++import app.gamenative.wow.input.groupOf
+ import kotlin.math.abs
+ 
+ internal class InputSurfaceEditorView(context: Context) : FrameLayout(context) {
+@@ -64,7 +63,7 @@ internal class InputSurfaceEditorView(context: Context) : FrameLayout(context) {
+     }
+ 
+     private fun updatePreviewStyle() {
+-        preview.updateStyle(style, PadKit.forOverlay(context, sourceLayout))
++        preview.updateStyle(style)
+     }
+ 
+     private var safe = Rect()
+@@ -170,3 +169,27 @@ internal class InputSurfaceEditorView(context: Context) : FrameLayout(context) {
+         return true
+     }
+ }
++
++
++internal data class SurfaceSnapResult(val element: InputSurfaceElement, val x: Float? = null, val y: Float? = null)
++
++internal fun snapSurfaceElement(element: InputSurfaceElement, others: List<InputSurfaceElement>, thresholdX: Float, thresholdY: Float,
++    corner: Int = 0): SurfaceSnapResult {
++    fun axis(start: Float, size: Float, targets: List<Float>, threshold: Float, low: Boolean, high: Boolean): Triple<Float, Float, Float?> {
++        val anchors = when { low -> listOf(0f); high -> listOf(size); else -> listOf(0f, size / 2f, size) }
++        val candidate = anchors.flatMap { anchor -> targets.map { target -> Triple(target - start - anchor, target, anchor) } }
++            .filter { kotlin.math.abs(it.first) <= threshold }.minByOrNull { kotlin.math.abs(it.first) }
++            ?: return Triple(start, size, null)
++        val offset = candidate.first
++        val nextStart = if (high) start else start + offset
++        val nextSize = when { low -> size - offset; high -> size + offset; else -> size }
++        if (nextStart < 0f || nextSize < .03f || nextStart + nextSize > 1.00001f) return Triple(start, size, null)
++        return Triple(nextStart.coerceAtLeast(0f), nextSize, candidate.second)
++    }
++    val xTargets = listOf(0f, .5f, 1f) + others.flatMap { listOf(it.x, it.x + it.width / 2f, it.x + it.width) }
++    val yTargets = listOf(0f, .5f, 1f) + others.flatMap { listOf(it.y, it.y + it.height / 2f, it.y + it.height) }
++    val x = axis(element.x, element.width, xTargets, thresholdX, corner and 1 != 0, corner and 2 != 0)
++    val y = axis(element.y, element.height, yTargets, thresholdY, corner and 4 != 0, corner and 8 != 0)
++    return SurfaceSnapResult(element.copy(x = x.first, y = y.first, width = x.second, height = y.second).bounded(), x.third, y.third)
++}
++
