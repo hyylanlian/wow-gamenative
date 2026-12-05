@@ -1,0 +1,10 @@
+diff --git a/overlay/app/src/main/java/app/gamenative/wow/input/FloatingSteamOverlay.kt b/overlay/app/src/main/java/app/gamenative/wow/input/FloatingSteamOverlay.kt
+index 39a916f..13327ac 100644
+--- a/overlay/app/src/main/java/app/gamenative/wow/input/FloatingSteamOverlay.kt
++++ b/overlay/app/src/main/java/app/gamenative/wow/input/FloatingSteamOverlay.kt
+@@ -1,4 +1,4 @@
+-package com.droiddeck.launcher.input
++package app.gamenative.wow.input
+ 
+ import android.graphics.Rect
+ import kotlin.math.min

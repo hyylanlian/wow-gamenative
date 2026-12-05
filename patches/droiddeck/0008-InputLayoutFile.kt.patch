@@ -1,0 +1,19 @@
+diff --git a/overlay/app/src/main/java/app/gamenative/wow/input/InputLayoutFile.kt b/overlay/app/src/main/java/app/gamenative/wow/input/InputLayoutFile.kt
+index b47f9bf..15458ba 100644
+--- a/overlay/app/src/main/java/app/gamenative/wow/input/InputLayoutFile.kt
++++ b/overlay/app/src/main/java/app/gamenative/wow/input/InputLayoutFile.kt
+@@ -1,4 +1,4 @@
+-package com.droiddeck.launcher.input
++package app.gamenative.wow.input
+ 
+ import android.content.Context
+ import org.json.JSONArray
+@@ -29,7 +29,7 @@ internal object InputLayoutFile {
+     )
+     private val CODES: Map<String, Int> = NAMES.entries.associate { (code, name) -> name to code }
+ 
+-    fun fileName(layout: SavedInputLayout) = layout.name.replace(Regex("[^A-Za-z0-9 _.-]"), "_").trim().ifEmpty { "droiddeck-layout" } + ".icp"
++    fun fileName(layout: SavedInputLayout) = layout.name.replace(Regex("[^A-Za-z0-9 _.-]"), "_").trim().ifEmpty { "wow-layout" } + ".icp"
+ 
+     fun export(layout: SavedInputLayout, bindings: SavedInputBindings?, width: Int, height: Int): String? {
+         val snap = width.coerceAtLeast(1) / 100f

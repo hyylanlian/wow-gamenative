@@ -1,0 +1,27 @@
+diff --git a/overlay/app/src/main/java/app/gamenative/wow/input/InputProfile.kt b/overlay/app/src/main/java/app/gamenative/wow/input/InputProfile.kt
+index e988c39..2585072 100644
+--- a/overlay/app/src/main/java/app/gamenative/wow/input/InputProfile.kt
++++ b/overlay/app/src/main/java/app/gamenative/wow/input/InputProfile.kt
+@@ -1,4 +1,4 @@
+-package com.droiddeck.launcher.input
++package app.gamenative.wow.input
+ 
+ enum class InputRole { PHYSICAL, PRIMARY, SECONDARY }
+ 
+@@ -21,8 +21,6 @@ enum class InputControl(val id: String, val label: String, val dimensions: Int =
+     }
+ }
+ 
+-enum class InputCommand { MENU, KEYBOARD, STEAM, QUICK_ACCESS, GAME_ZOOM_IN, GAME_ZOOM_OUT }
+-
+ sealed interface InputAction {
+     data class Native(val target: InputControl? = null) : InputAction
+     data object Disabled : InputAction
+@@ -37,7 +35,6 @@ sealed interface InputAction {
+ data class InputProfile(
+     val id: String,
+     val bindings: Map<InputRole, Map<InputControl, InputAction>> = emptyMap(),
+-    val keys: List<PhysicalInputBinding> = emptyList(),
+     val elements: Map<InputRole, Map<String, InputAction>> = emptyMap(),
+     val clicks: Map<InputRole, Map<String, InputAction>> = emptyMap(),
+ ) {

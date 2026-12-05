@@ -1,0 +1,1903 @@
+package app.gamenative.ui.screen.wow
+
+import android.content.Context
+import android.os.Build
+import android.os.Environment
+import android.view.WindowManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AspectRatio
+import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Extension
+import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Key
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Public
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Restore
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import app.gamenative.BuildConfig
+import app.gamenative.PluviaApp
+import app.gamenative.powercontrol.PowerManager
+import app.gamenative.events.AndroidEvent
+import app.gamenative.events.SteamEvent
+import app.gamenative.ui.screen.wow.auth.BattleNetBrowserLogin
+import app.gamenative.ui.screen.wow.WowClientDownloader.BUILD_INFO
+import app.gamenative.ui.screen.wow.WowClientDownloader.EXE_NAME
+import app.gamenative.ui.screen.wow.WowClientDownloader.FLAVOR_DIR
+import app.gamenative.ui.screen.wow.WowClientDownloader.LEGACY_FLAVOR_DIR
+import app.gamenative.ui.screen.wow.WowClientDownloader.LEGACY_PRODUCT
+import app.gamenative.ui.screen.wow.WowClientDownloader.TARGET_PRODUCT
+import app.gamenative.wow.input.InputSettingsDialog
+import app.gamenative.ui.theme.WowBackgroundGradient
+import app.gamenative.ui.theme.WowBronze
+import app.gamenative.ui.theme.WowError
+import app.gamenative.ui.theme.WowGold
+import app.gamenative.ui.theme.WowMuted
+import app.gamenative.ui.theme.WowSubtle
+import app.gamenative.ui.util.SnackbarManager
+import app.gamenative.utils.AppUpdater
+import app.gamenative.utils.renderReleaseNotes
+import app.gamenative.utils.WowStorageAccess
+import com.winlator.container.Container
+import com.winlator.container.ContainerManager
+import com.winlator.contents.ContentProfile
+import com.winlator.contents.ContentsManager
+import com.winlator.core.FileUtils
+import com.winlator.core.GPUInformation
+import com.winlator.core.TarCompressorUtils
+import com.winlator.xenvironment.ImageFs
+import com.winlator.xenvironment.ImageFsInstaller
+import kotlin.math.roundToInt
+import kotlin.math.sqrt
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import timber.log.Timber
+import java.io.File
+import java.io.IOException
+
+object WoWLauncherState {
+    var shouldAutoLaunch = true
+}
+
+// GameNative 1.4.2 derives the game id from the last "_" segment; a bare name like
+// "wow_forever" throws NumberFormatException in XServerScreen. Use the supported custom-game form.
+private const val CONTAINER_ID = "CUSTOM_GAME_9420"
+private const val READY_STATUS = "就绪，可启动"
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun WoWForeverScreen(
+    onLaunch: (appId: String) -> Unit,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val gpu = remember { GpuProfile.detect(context) }
+
+    var gamePath by remember { mutableStateOf(GamePath.load(context)) }
+    var files by remember { mutableStateOf(GamePath.Status()) }
+    var isLaunching by remember { mutableStateOf(false) }
+    var launchJob by remember { mutableStateOf<Job?>(null) }
+    var browserLogin by remember { mutableStateOf(BattleNetBrowserLogin.enabled(context)) }
+    var perfMode by remember { mutableStateOf(PerfMode.load(context)) }
+    var upscaler by remember { mutableStateOf(WoWUpscaler.backend(context)) }
+    var identity by remember { mutableStateOf(WowMachineIdentity.load(context)) }
+    var showIdentityDialog by remember { mutableStateOf(false) }
+    var showIdentityResetConfirm by remember { mutableStateOf(false) }
+    var driverChoice by remember { mutableStateOf(DriverCatalog.current(context, gpu.family)) }
+    var showDriverDialog by remember { mutableStateOf(false) }
+    var showAddonManager by remember { mutableStateOf(false) }
+    var addonRefreshKey by remember { mutableStateOf(0) }
+    var region by remember(gamePath, files) { mutableStateOf(GameRegion.current(context, gamePath)) }
+    var resolution by remember { mutableStateOf(RenderResolution.current(context, gpu.screenSize)) }
+    var statusText by remember { mutableStateOf(READY_STATUS) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
+    var showStoragePermissionDialog by remember { mutableStateOf(false) }
+    var versionStatus by remember { mutableStateOf<WowClientDownloader.VersionCheckResult?>(null) }
+    var pinnedVersion by remember { mutableStateOf(BuildPin.load(context)) }
+    var showVersionPicker by remember { mutableStateOf(false) }
+    var showInputSettings by remember { mutableStateOf(false) }
+    var isCheckingVersion by remember { mutableStateOf(false) }
+    var isUpdating by remember { mutableStateOf(false) }
+    var updateStatusText by remember { mutableStateOf("") }
+    var appUpdate by remember { mutableStateOf<AppUpdater.Release?>(null) }
+    var isDownloadingAppUpdate by remember { mutableStateOf(false) }
+    var appUpdateProgress by remember { mutableFloatStateOf(0f) }
+    var showAppUpdateDialog by remember { mutableStateOf(false) }
+    var showAppUpdatePermissionDialog by remember { mutableStateOf(false) }
+    var pendingInstallPermission by remember { mutableStateOf(false) }
+    var downloadedApk by remember { mutableStateOf<File?>(null) }
+    var showUpgradeDialog by remember { mutableStateOf(false) }
+
+    suspend fun fetchAppUpdate(): AppUpdater.Release? {
+        val release = AppUpdater.check()
+        appUpdate = release
+        if (release != null) {
+            showAppUpdateDialog = true
+        }
+        return release
+    }
+
+    fun checkAppUpdate() {
+        scope.launch { fetchAppUpdate() }
+    }
+
+    fun installOrRequestPermission(apk: File) {
+        if (AppUpdater.canInstall(context)) {
+            AppUpdater.install(context, apk)
+        } else {
+            pendingInstallPermission = true
+            showAppUpdatePermissionDialog = true
+        }
+    }
+
+    fun performAppUpdate() {
+        val target = appUpdate ?: return
+        if (isDownloadingAppUpdate) return
+        downloadedApk?.takeIf { it.exists() && it.length() == target.sizeBytes }?.let { apk ->
+            installOrRequestPermission(apk)
+            return
+        }
+        isDownloadingAppUpdate = true
+        appUpdateProgress = 0f
+        errorMessage = null
+        scope.launch {
+            try {
+                val apk = AppUpdater.download(context, target) { progress ->
+                    appUpdateProgress = progress
+                }
+                downloadedApk = apk
+                isDownloadingAppUpdate = false
+                installOrRequestPermission(apk)
+            } catch (e: Exception) {
+                Timber.e(e, "Error downloading app update")
+                errorMessage = "App update download failed: ${e.message}"
+                isDownloadingAppUpdate = false
+            }
+        }
+    }
+
+    suspend fun fetchVersionStatus() {
+        isCheckingVersion = true
+        val checked = region
+        val status = withContext(Dispatchers.IO) { WowClientDownloader.checkVersion(File(gamePath), checked.cdnRegion) }
+        // A check for a region the player has since switched away from is stale. A pinned build keeps its install:
+        // a newer build is not advertised, and the auto-launch gate does not hold the game back for it.
+        if (checked == region) {
+            versionStatus = status?.let { result ->
+                if (pinnedVersion != null && result.localVersion == pinnedVersion) result.copy(isOutdated = false) else result
+            }
+        }
+        isCheckingVersion = false
+    }
+
+    fun checkVersionStatus() {
+        if (!File(gamePath, BUILD_INFO).exists()) return
+        scope.launch { fetchVersionStatus() }
+    }
+
+    /** The version installed on disk, which is what the client that launches is. */
+    fun installedVersion(): String? = versionStatus?.localVersion
+        ?: WowClientDownloader.readBuildInfo(File(gamePath, BUILD_INFO))?.get("Version")
+
+    fun checkFiles(): Boolean {
+        files = GamePath.status(context, gamePath)
+        if (files.isWrongGame) {
+            errorMessage = "Incompatible game (${files.products.joinToString()}). WoW Forever requires World of Warcraft Forever ($TARGET_PRODUCT)."
+        }
+        return files.isReady
+    }
+
+    fun denyStorageAccess() {
+        files = files.copy(hasStorageAccess = false)
+        showStoragePermissionDialog = true
+    }
+
+    fun resetLaunch() {
+        launchJob?.cancel()
+        launchJob = null
+        isLaunching = false
+        statusText = READY_STATUS
+    }
+
+    fun launchGame() {
+        if (isLaunching || files.isWrongGame) return
+        if (!files.hasStorageAccess) {
+            showStoragePermissionDialog = true
+            return
+        }
+        isLaunching = true
+        errorMessage = null
+        statusText = "准备组件中…"
+
+        launchJob = scope.launch {
+            try {
+                val renderSize = fitScreenSizeToWindow(context, resolution.size)
+                val upscaler = WoWUpscaler.backend(context)
+                val displaySize = if (WoWUpscaler.active(upscaler)) WoWUpscaler.OUTPUT else renderSize
+                val effective = withContext(Dispatchers.IO) {
+                    DriverCatalog.resolveForLaunch(context, gpu.family)
+                }
+                if (effective.name != driverChoice.name) {
+                    driverChoice = effective
+                    statusText = "所选驱动不可用，已切换为 ${effective.name}"
+                }
+                if (WoWUpscaler.active(upscaler) && !WoWUpscaler.payloadReady(context)) {
+                    statusText = "正在准备超分组件（约 65 MB）…"
+                    val fetched = withContext(Dispatchers.IO) {
+                        WoWUpscaler.ensurePayload(context) { progress ->
+                            val percent = (progress * 100).toInt()
+                            scope.launch(Dispatchers.Main) { statusText = "正在下载超分组件 $percent%" }
+                        }
+                    }
+                    if (!fetched) {
+                        SnackbarManager.show("超分组件下载失败，本次以原生分辨率启动")
+                    }
+                }
+                val containerId = withContext(Dispatchers.IO) {
+                    prepareLaunch(
+                        context = context,
+                        gameRoot = File(gamePath),
+                        gpu = gpu,
+                        displaySize = displaySize,
+                        renderSize = renderSize,
+                        driver = effective,
+                        upscaler = upscaler,
+                        onStatus = { msg -> scope.launch(Dispatchers.Main) { statusText = msg } },
+                    )
+                }
+                statusText = "正在启动魔兽世界…"
+                onLaunch(containerId)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: StorageAccessDeniedException) {
+                isLaunching = false
+                statusText = READY_STATUS
+                denyStorageAccess()
+            } catch (e: Exception) {
+                Timber.e(e, "Error launching WoW Forever")
+                errorMessage = e.message ?: "启动失败"
+                statusText = "启动失败"
+                isLaunching = false
+            }
+        }
+    }
+
+    LifecycleResumeEffect(gamePath) {
+        // Storage access may have just been granted, which can reveal an install that was invisible before.
+        scope.launch(Dispatchers.IO) { WoWDiag.snapshot(context, File(gamePath)) }
+        if (!isUpdating && !isLaunching) gamePath = GamePath.load(context)
+        checkFiles()
+        isLaunching = false
+        statusText = READY_STATUS
+        if (versionStatus == null && !WoWLauncherState.shouldAutoLaunch) {
+            checkVersionStatus()
+        }
+        if (appUpdate == null && !WoWLauncherState.shouldAutoLaunch) {
+            checkAppUpdate()
+        }
+        if (pendingInstallPermission && AppUpdater.canInstall(context)) {
+            pendingInstallPermission = false
+            downloadedApk?.takeIf { it.exists() }?.let { AppUpdater.install(context, it) }
+        }
+        onPauseOrDispose {
+            launchJob?.cancel()
+            launchJob = null
+        }
+    }
+
+    DisposableEffect(Unit) {
+        val reset: (Any) -> Unit = {
+            resetLaunch()
+        }
+        PluviaApp.events.on<SteamEvent.ForceCloseApp, Unit>(reset)
+        PluviaApp.events.on<AndroidEvent.GuestProgramTerminated, Unit>(reset)
+        onDispose {
+            PluviaApp.events.off<SteamEvent.ForceCloseApp, Unit>(reset)
+            PluviaApp.events.off<AndroidEvent.GuestProgramTerminated, Unit>(reset)
+        }
+    }
+
+    val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        val path = app.gamenative.ui.components.getPathFromTreeUri(context, uri) ?: return@rememberLauncherForActivityResult
+        val root = GamePath.findGameRoot(File(path)) ?: GamePath.installDirFor(File(path)).also { it.mkdirs() }
+        errorMessage = null
+        gamePath = root.absolutePath
+        GamePath.save(context, gamePath)
+        versionStatus = null
+        val ok = checkFiles()
+        if (!files.hasStorageAccess) {
+            showStoragePermissionDialog = true
+        } else if (ok) {
+            checkVersionStatus()
+        }
+    }
+
+    val addonPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        errorMessage = null
+        scope.launch {
+            try {
+                val installed = withContext(Dispatchers.IO) {
+                    val zip = File(context.cacheDir, "addon-import.zip")
+                    try {
+                        context.contentResolver.openInputStream(uri)?.use { input -> zip.outputStream().use { input.copyTo(it) } }
+                            ?: throw IOException("Couldn't open the selected file")
+                        AddonImporter.install(zip, File(gamePath, "$FLAVOR_DIR/Interface/AddOns"))
+                    } finally {
+                        zip.delete()
+                    }
+                }
+                addonRefreshKey++
+                SnackbarManager.show("Installed ${installed.joinToString()}")
+            } catch (e: Exception) {
+                Timber.e(e, "Add-on import failed")
+                if (e.isPermissionDenied()) denyStorageAccess()
+                errorMessage = "Add-on import failed: ${e.message}"
+            }
+        }
+    }
+
+    val canPlay = !isLaunching && !isUpdating && !files.needsInstall && !files.isWrongGame
+
+    val view = LocalView.current
+    DisposableEffect(isUpdating) {
+        view.keepScreenOn = isUpdating
+        onDispose { view.keepScreenOn = false }
+    }
+
+    // Progress shows under the cards, which is below the fold on a landscape handheld.
+    val scrollState = rememberScrollState()
+    LaunchedEffect(isUpdating, isLaunching) {
+        if (isUpdating || isLaunching) scrollState.animateScrollTo(scrollState.maxValue)
+    }
+
+    fun downloadGameFiles(failure: String, work: (File, (String) -> Unit) -> Unit, onSuccess: () -> Unit) {
+        if (isUpdating || isLaunching) return
+        if (!files.hasStorageAccess) {
+            showStoragePermissionDialog = true
+            return
+        }
+        isUpdating = true
+        updateStatusText = "Connecting to Blizzard CDN..."
+        errorMessage = null
+        scope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    work(File(gamePath)) { msg -> scope.launch(Dispatchers.Main) { updateStatusText = msg } }
+                }
+                isUpdating = false
+                onSuccess()
+            } catch (e: Exception) {
+                Timber.e(e, failure)
+                if (e.isPermissionDenied()) denyStorageAccess()
+                errorMessage = "$failure: ${e.message}"
+                isUpdating = false
+            }
+        }
+    }
+
+    /** Reinstalls the pinned build's client, for an install that has moved past it. */
+    fun performRollback(version: String) {
+        if (isUpdating || isLaunching) return
+        isUpdating = true
+        errorMessage = null
+        scope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    WowClientDownloader.installKnownBuild(File(gamePath), version) { msg ->
+                        scope.launch(Dispatchers.Main) { updateStatusText = msg }
+                    }
+                }
+                isUpdating = false
+                // Keep the chosen build so the launcher stops advertising the newer one.
+                pinnedVersion = version
+                BuildPin.save(context, version)
+                SnackbarManager.show("已回退到 $version")
+                checkFiles()
+                checkVersionStatus()
+            } catch (e: Exception) {
+                Timber.e(e, "Rollback to $version failed")
+                if (e.isPermissionDenied()) denyStorageAccess()
+                errorMessage = "回退失败: ${e.message}"
+                isUpdating = false
+            }
+        }
+    }
+
+    fun performInstall() {
+        showUpgradeDialog = false
+        downloadGameFiles("安装失败", { root, onStatus -> WowClientDownloader.install(root, region.cdnRegion, onStatus) }) {
+            versionStatus = null
+            if (checkFiles()) {
+                checkVersionStatus()
+                if (browserLogin) launchGame()
+            }
+        }
+    }
+
+    fun performUpdate() {
+        val target = versionStatus ?: return
+        downloadGameFiles("更新失败", { root, onStatus -> WowClientDownloader.updateGame(root, target, onStatus) }) {
+            checkFiles()
+            versionStatus = target.copy(isOutdated = false, localVersion = target.remoteVersion)
+            launchGame()
+        }
+    }
+
+    LaunchedEffect(gamePath) {
+        val ready = checkFiles()
+        // Every setup path reads or writes shared storage, so ask up front rather than after the user picks one.
+        if (!files.hasStorageAccess) {
+            showStoragePermissionDialog = true
+        }
+        Timber.i("WoWForeverScreen LaunchedEffect: gamePath=$gamePath, ready=$ready, browserLogin=$browserLogin, shouldAutoLaunch=${WoWLauncherState.shouldAutoLaunch}")
+        when {
+            !ready || !browserLogin -> {
+                WoWLauncherState.shouldAutoLaunch = false
+                PluviaApp.events.emit(AndroidEvent.ClearBootingSplash)
+                if (files.isLegacyBeta) showUpgradeDialog = true
+                if (ready) {
+                    checkVersionStatus()
+                    checkAppUpdate()
+                }
+            }
+            !WoWLauncherState.shouldAutoLaunch -> {
+                checkVersionStatus()
+                checkAppUpdate()
+            }
+            else -> {
+                val updateJob = async { fetchAppUpdate() }
+                fetchVersionStatus()
+                val update = updateJob.await()
+                Timber.i("WoWForeverScreen LaunchedEffect: isOutdated=${versionStatus?.isOutdated}, appUpdate=$update")
+                WoWLauncherState.shouldAutoLaunch = false
+                if (versionStatus?.isOutdated == true || update != null) {
+                    PluviaApp.events.emit(AndroidEvent.ClearBootingSplash)
+                } else {
+                    launchGame()
+                }
+            }
+        }
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Brush.verticalGradient(WowBackgroundGradient))
+            .padding(24.dp)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(scrollState),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Spacer(modifier = Modifier.height(20.dp))
+                Text(
+                    text = "WORLD OF WARCRAFT",
+                    fontSize = 24.sp,
+                    fontWeight = FontWeight.Black,
+                    fontFamily = FontFamily.Serif,
+                    letterSpacing = 3.sp,
+                    color = Color(0xFFF0E6D2)
+                )
+                Text(
+                    text = "FOREVER (ARM64 NATIVE)",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 2.sp,
+                    color = WowGold
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+            }
+
+            Spacer(modifier = Modifier.height(20.dp))
+
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth(0.9f)
+                    .border(1.dp, Color(0xFF2A3C54), RoundedCornerShape(16.dp)),
+                colors = CardDefaults.cardColors(containerColor = Color(0xFF131D2E).copy(alpha = 0.85f)),
+                shape = RoundedCornerShape(16.dp)
+            ) {
+                Column(modifier = Modifier.padding(20.dp)) {
+                    SectionTitle("环境就绪检查", WowGold)
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        CheckItem(label = if (files.exeExists) "ARM64 程序（$EXE_NAME）" else "ARM64 程序（Play 时下载）", ready = files.exeExists)
+                        CheckItem(label = "游戏资源（Data/）", ready = files.dataExists)
+                        CheckItem(
+                            label = when {
+                                files.isWrongGame -> "安装信息（$BUILD_INFO - 需要 $TARGET_PRODUCT）"
+                                files.isLegacyBeta -> "安装信息（$BUILD_INFO - beta，需要升级）"
+                                else -> "安装信息（$BUILD_INFO）"
+                            },
+                            ready = files.hasForever,
+                        )
+                        CheckItem(label = "所有文件访问权限", ready = files.hasStorageAccess)
+                        CheckItem(
+                            label = if (browserLogin) "战网登录（浏览器登录已开启）" else "战网登录（请在下方开启浏览器登录）",
+                            ready = browserLogin,
+                        )
+                        appUpdate?.let {
+                            CheckItem(
+                                label = "应用版本：v${BuildConfig.VERSION_NAME}（有新版 v${it.version}）",
+                                ready = false,
+                            )
+                        } ?: CheckItem(
+                            label = "应用版本：v${BuildConfig.VERSION_NAME}",
+                            ready = true,
+                        )
+                        versionStatus?.let { version ->
+                            CheckItem(
+                                label = when {
+                                    pinnedVersion != null && version.localVersion == pinnedVersion ->
+                                        "客户端版本：${version.localVersion}（已锁定，跳过 ${version.remoteVersion}）"
+                                    version.isOutdated ->
+                                        "客户端版本：${version.localVersion}（可更新到 ${version.remoteVersion}）"
+                                    else -> "客户端版本：${version.localVersion}（已是最新）"
+                                },
+                                ready = !version.isOutdated,
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(16.dp))
+                    HorizontalDivider(color = Color(0xFF1E2D44))
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    Text(text = "Target Path: $gamePath", fontSize = 11.sp, color = WowSubtle, maxLines = 2)
+
+                    Row {
+                        OptionMenu("Region: ${region.label}", Icons.Default.Public, GameRegion.entries, region, { it.label }, !isLaunching && !isUpdating) {
+                            GameRegion.save(context, it)
+                            region = it
+                            // Regions can be on different builds, so the install may now need an update.
+                            versionStatus = null
+                            checkVersionStatus()
+                        }
+                        OptionMenu("Resolution: ${resolution.label}", Icons.Default.AspectRatio, RenderResolution.entries, resolution, { it.label }, !isLaunching) {
+                            RenderResolution.save(context, it)
+                            resolution = it
+                        }
+                    }
+
+                    errorMessage?.let {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Text(text = "Error: $it", fontSize = 12.sp, color = WowError, fontWeight = FontWeight.Medium)
+                    }
+                }
+            }
+
+            if (files.needsInstall && files.hasStorageAccess) {
+                Spacer(modifier = Modifier.height(16.dp))
+                InstallCard(
+                    isUpgrade = files.isLegacyBeta,
+                    gamePath = gamePath,
+                    freeSpaceBytes = remember(gamePath, isUpdating) { GamePath.freeSpaceBytes(gamePath) },
+                    enabled = !isUpdating && !isLaunching,
+                    onChangeLocation = { folderPicker.launch(null) },
+                )
+            }
+
+            versionStatus?.takeIf { it.isOutdated && !files.needsInstall }?.let { version ->
+                Spacer(modifier = Modifier.height(16.dp))
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth(0.9f)
+                        .border(1.dp, Color(0xFFE53E3E).copy(alpha = 0.6f), RoundedCornerShape(16.dp)),
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFF2D1515).copy(alpha = 0.85f)),
+                    shape = RoundedCornerShape(16.dp)
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.Warning, contentDescription = null, tint = WowError, modifier = Modifier.size(20.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            SectionTitle("游戏需要更新", WowError)
+                        }
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = "正式服需要 ${version.remoteVersion} 版本，本地是 ${version.localVersion}。直接登录可能失败或断线。",
+                            fontSize = 12.sp,
+                            color = Color(0xFFFED7D7),
+                            lineHeight = 16.sp
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = "点下方“更新”，通过 Wi-Fi 从暴雪 CDN 下载最新文件。",
+                            fontSize = 11.sp,
+                            color = Color(0xFFCBD5E1)
+                        )
+                    }
+                }
+            }
+
+            appUpdate?.let { update ->
+                Spacer(modifier = Modifier.height(16.dp))
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth(0.9f)
+                        .border(1.dp, WowGold.copy(alpha = 0.6f), RoundedCornerShape(16.dp)),
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFF1E2838).copy(alpha = 0.85f)),
+                    shape = RoundedCornerShape(16.dp),
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.Refresh, contentDescription = null, tint = WowGold, modifier = Modifier.size(20.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            SectionTitle("应用有新版本（v${update.version}）", WowGold)
+                        }
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = "GitHub 上发布了新版本，点下方查看说明并更新。",
+                            fontSize = 12.sp,
+                            color = Color(0xFFCBD5E1),
+                            lineHeight = 16.sp,
+                        )
+                        Spacer(modifier = Modifier.height(10.dp))
+                        PrimaryButton(
+                            text = when {
+                                isDownloadingAppUpdate -> "正在下载更新…"
+                                downloadedApk?.exists() == true -> "立即安装更新（v${update.version}）"
+                                else -> "更新应用（v${update.version}）"
+                            },
+                            icon = Icons.Default.Refresh,
+                            enabled = !isDownloadingAppUpdate && !isLaunching && !isUpdating,
+                            onClick = {
+                                if (downloadedApk?.exists() == true) {
+                                    performAppUpdate()
+                                } else {
+                                    showAppUpdateDialog = true
+                                }
+                            },
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(24.dp))
+
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                if (isLaunching || isUpdating || (isCheckingVersion && WoWLauncherState.shouldAutoLaunch)) {
+                    CircularProgressIndicator(color = WowGold, modifier = Modifier.size(36.dp))
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Text(
+                        text = when {
+                            isUpdating -> updateStatusText
+                            isLaunching -> statusText
+                            else -> "Checking for game updates..."
+                        },
+                        fontSize = 13.sp,
+                        color = Color(0xFFE2E8F0),
+                        textAlign = TextAlign.Center
+                    )
+                } else {
+                    when {
+                        !files.hasStorageAccess -> PrimaryButton(
+                            text = "GRANT STORAGE PERMISSION",
+                            icon = Icons.Default.FolderOpen,
+                            enabled = !isLaunching && !isUpdating,
+                            onClick = { WowStorageAccess.request(context) },
+                        )
+                        files.needsInstall -> {
+                            PrimaryButton(
+                                text = if (files.isLegacyBeta) "UPGRADE TO FULL RELEASE" else "DOWNLOAD & INSTALL",
+                                icon = Icons.Default.Download,
+                                enabled = !isLaunching && !isUpdating,
+                                onClick = ::performInstall,
+                            )
+                            Spacer(modifier = Modifier.height(10.dp))
+                            OutlinedButton(
+                                onClick = { folderPicker.launch(null) },
+                                modifier = Modifier.fillMaxWidth(0.85f).height(48.dp),
+                                shape = RoundedCornerShape(14.dp),
+                            ) {
+                                Icon(Icons.Default.FolderOpen, contentDescription = null, modifier = Modifier.size(20.dp), tint = WowGold)
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Text("LOCATE EXISTING FILES", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = WowGold)
+                            }
+                        }
+                        versionStatus?.isOutdated == true -> {
+                            PrimaryButton(
+                                text = "UPDATE TO ${versionStatus?.remoteVersion}",
+                                icon = Icons.Default.Refresh,
+                                enabled = canPlay,
+                                onClick = ::performUpdate,
+                            )
+                            Spacer(modifier = Modifier.height(10.dp))
+                            OutlinedButton(
+                                onClick = ::launchGame,
+                                enabled = canPlay,
+                                modifier = Modifier.fillMaxWidth(0.85f).height(48.dp),
+                                shape = RoundedCornerShape(14.dp)
+                            ) {
+                                Text(text = "仍然启动（版本过旧）", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = WowError)
+                            }
+                        }
+                        else -> PrimaryButton(
+                            text = if (files.isWrongGame) "需要 WoW Forever" else "开始游戏",
+                            icon = Icons.Default.PlayArrow,
+                            enabled = canPlay,
+                            onClick = ::launchGame,
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    // Wraps onto a second line on narrow portrait phones, where a Row squeezed the last button's text
+                    // into one letter per line and hid the login option (#44).
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+                    ) {
+                        LinkButton("刷新", Icons.Default.Refresh) {
+                            checkFiles()
+                            checkVersionStatus()
+                            checkAppUpdate()
+                        }
+                        if (!files.needsInstall) {
+                            LinkButton("游戏目录", Icons.Default.FolderOpen) { folderPicker.launch(null) }
+                            LinkButton("插件", Icons.Default.Extension, enabled = !isLaunching && !isUpdating) {
+                                showAddonManager = true
+                            }
+                        }
+                        LinkButton(
+                            text = if (browserLogin) "浏览器登录：开" else "浏览器登录：关",
+                            icon = Icons.Default.Key,
+                        ) {
+                            browserLogin = !browserLogin
+                            BattleNetBrowserLogin.setEnabled(context, browserLogin)
+                        }
+                        // The sign-in WebView keeps the account signed in (cookies + DOM storage), so without
+                        // this there is no way to make Battle.net ask for the account again, e.g. after the
+                        // client rejects a stale session.
+                        LinkButton("重新登录", Icons.Default.Delete, enabled = !isLaunching && !isUpdating) {
+                            BattleNetBrowserLogin.signOut()
+                            // Browser login is the only supported sign-in; with it off the client would reuse
+                            // the launch token left in the prefix registry by the previous browser launch.
+                            browserLogin = true
+                            BattleNetBrowserLogin.setEnabled(context, true)
+                            SnackbarManager.show("已清除战网登录状态，并已开启浏览器登录。点击“开始游戏”后需要重新登录。")
+                        }
+                        // A client build can reach Battle.net but still be refused at the login screen (1.60.1.71037
+                        // was); a pinned build keeps the launcher from advertising it and the auto-launch from waiting.
+                        LinkButton(
+                            text = pinnedVersion?.let { "锁定版本：$it" } ?: "锁定版本：关",
+                            icon = Icons.Default.Lock,
+                            enabled = !isLaunching && !isUpdating,
+                        ) {
+                            if (pinnedVersion != null) {
+                                pinnedVersion = null
+                                BuildPin.save(context, null)
+                                SnackbarManager.show("已解除版本锁定，会重新提示更新")
+                            } else {
+                                val version = installedVersion()
+                                if (version == null) {
+                                    SnackbarManager.show("还没读到已安装的客户端版本")
+                                } else {
+                                    pinnedVersion = version
+                                    BuildPin.save(context, version)
+                                    SnackbarManager.show("已锁定客户端版本 $version，不再提示更新")
+                                }
+                            }
+                            checkVersionStatus()
+                        }
+                        if (WowClientDownloader.KNOWN_BUILDS.any { it.version != installedVersion() }) {
+                            LinkButton("版本回退", Icons.Default.Restore, enabled = !isLaunching && !isUpdating) {
+                                showVersionPicker = true
+                            }
+                        LinkButton("按键布局", Icons.Default.Settings, enabled = !isLaunching && !isUpdating) {
+                            showInputSettings = true
+                        }
+                        }
+                        LinkButton(
+                            text = if (perfMode == PerfMode.MAX) "性能：满血（散热器）" else "性能：标准",
+                            icon = Icons.Default.Speed,
+                        ) {
+                            perfMode = if (perfMode == PerfMode.MAX) PerfMode.STANDARD else PerfMode.MAX
+                            PerfMode.save(context, perfMode)
+                        }
+                        LinkButton("设备身份", Icons.Default.Info) { showIdentityDialog = true }
+                        LinkButton("驱动", Icons.Default.Build) { showDriverDialog = true }
+                    }
+
+                    Spacer(modifier = Modifier.height(14.dp))
+                    PerformanceSection(
+                        upscaler = upscaler,
+                        onUpscalerChange = {
+                            upscaler = it
+                            WoWUpscaler.save(context, it)
+                        },
+                        perfMode = perfMode,
+                        onPerfModeChange = {
+                            perfMode = it
+                            PerfMode.save(context, it)
+                        },
+                        diagnosticsArmed = WoWDiagnostics.isArmed(context),
+                        onDiagnostics = { armed ->
+                            if (armed) WoWDiagnostics.disarm(context) else WoWDiagnostics.arm(context)
+                            SnackbarManager.show(
+                                if (!armed) "下次启动会写入 WINEDEBUG=err+all,+winsock"
+                                else "已关闭诊断日志；下次启动恢复 WINEDEBUG=-all",
+                            )
+                        },
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+        }
+    }
+
+    if (showDriverDialog) {
+        DriverManagerDialog(
+            family = gpu.family,
+            active = driverChoice,
+            onSelect = { entry ->
+                driverChoice = entry
+                DriverCatalog.save(context, entry)
+            },
+            onDismiss = { showDriverDialog = false },
+        )
+    }
+
+    val foreverGameVersion = remember(gamePath) {
+        WowClientDownloader.readBuildInfo(File(gamePath, BUILD_INFO))
+            ?.get("Version")
+            ?.split('.')?.take(3)?.joinToString(".").orEmpty()
+    }
+
+    if (showAddonManager) {
+        AddonManagerDialog(
+            addonsDir = File(gamePath, "$FLAVOR_DIR/Interface/AddOns"),
+            gameRoot = File(gamePath),
+            gameVersion = foreverGameVersion,
+            refreshKey = addonRefreshKey,
+            onDismiss = { showAddonManager = false },
+            onImportZip = {
+                // Some file managers label zips as generic binary files, so both types are offered.
+                addonPicker.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream"))
+            },
+        )
+    }
+
+    if (showIdentityDialog) {
+        AlertDialog(
+            onDismissRequest = { showIdentityDialog = false },
+            title = { Text(text = "设备身份", fontWeight = FontWeight.Bold, fontSize = 17.sp, color = WowGold) },
+            text = {
+                Text(
+                    text = "战网将本机识别为电脑 \"${identity.computerName}\"。身份在每个安装中只生成一次，加密存储在本机；" +
+                        "如果把应用数据恢复到另一台手机，会自动重新生成，确保两台设备不会共用同一身份。" +
+                        "重置后战网会将本机视为新电脑，需要重新登录。"
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { showIdentityDialog = false }) { Text("关闭") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showIdentityResetConfirm = true }) { Text("重置", color = WowError) }
+            },
+        )
+    }
+
+    if (showIdentityResetConfirm) {
+        AlertDialog(
+            onDismissRequest = { showIdentityResetConfirm = false },
+            title = { Text(text = "重置设备身份？", fontWeight = FontWeight.Bold, fontSize = 17.sp, color = WowError) },
+            text = { Text("战网会将本机视为新电脑，需要重新登录。") },
+            confirmButton = {
+                TextButton(onClick = {
+                    identity = WowMachineIdentity.reset(context)
+                    showIdentityResetConfirm = false
+                    showIdentityDialog = false
+                }) { Text("重置", color = WowError) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showIdentityResetConfirm = false }) { Text("取消") }
+            },
+        )
+    }
+
+    if (showInputSettings) {
+        InputSettingsDialog(onBack = { showInputSettings = false }, onChanged = {})
+    }
+
+    if (showVersionPicker) {
+        val installed = installedVersion()
+        AlertDialog(
+            onDismissRequest = { showVersionPicker = false },
+            title = { Text(text = "选择要回退到的版本", fontWeight = FontWeight.Bold, fontSize = 17.sp, color = WowGold) },
+            text = {
+                Column {
+                    Text(
+                        text = "会重新下载该版本的 ARM64 客户端并切回它的构建配置；游戏数据不会删除，缺的部分由客户端流式补。" +
+                            "回退后自动锁定该版本，想回新版本就解除锁定再点更新。",
+                        fontSize = 13.sp, color = Color(0xFFE2E8F0), lineHeight = 18.sp,
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    WowClientDownloader.KNOWN_BUILDS.forEach { build ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = if (build.version == installed) "${build.version}（当前）" else build.version,
+                                modifier = Modifier.weight(1f),
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = if (build.version == installed) WowMuted else Color(0xFFE2E8F0),
+                            )
+                            TextButton(
+                                onClick = {
+                                    showVersionPicker = false
+                                    performRollback(build.version)
+                                },
+                                enabled = build.version != installed && !isUpdating && !isLaunching,
+                            ) { Text("回退", color = if (build.version == installed) WowMuted else WowGold) }
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showVersionPicker = false }) { Text("关闭", color = WowGold) } },
+            containerColor = Color(0xFF1B2838),
+            shape = RoundedCornerShape(16.dp),
+        )
+    }
+
+    if (showUpgradeDialog) {
+        AlertDialog(
+            onDismissRequest = { showUpgradeDialog = false },
+            title = { Text(text = "WoW Forever Has Launched", fontWeight = FontWeight.Bold, fontSize = 17.sp, color = WowGold) },
+            text = {
+                Text(
+                    text = "Blizzard has moved WoW Forever from beta to its full release, and the beta client in this folder " +
+                        "is being retired.\n\nThe full release lives in a new $FLAVOR_DIR folder next to Data/. Upgrading reuses " +
+                        "the game data you already have, so only the new ARM64 client downloads (about 100 MB).\n\n" +
+                        "Already copied the full release from a PC? Choose that folder instead.",
+                    fontSize = 13.sp,
+                    color = Color(0xFFE2E8F0),
+                    lineHeight = 18.sp,
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = ::performInstall,
+                    colors = ButtonDefaults.buttonColors(containerColor = WowBronze, contentColor = Color.White),
+                    shape = RoundedCornerShape(10.dp),
+                ) {
+                    Text("UPGRADE NOW", fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = {
+                        showUpgradeDialog = false
+                        folderPicker.launch(null)
+                    }) {
+                        Text("CHOOSE FOLDER", color = WowMuted)
+                    }
+                    TextButton(onClick = { showUpgradeDialog = false }) {
+                        Text("LATER", color = WowMuted)
+                    }
+                }
+            },
+            containerColor = Color(0xFF1B2838),
+            shape = RoundedCornerShape(16.dp),
+        )
+    }
+
+    if (showStoragePermissionDialog) {
+        AlertDialog(
+            onDismissRequest = { showStoragePermissionDialog = false },
+            title = { Text(text = "需要存储权限", fontWeight = FontWeight.Bold, fontSize = 17.sp, color = WowGold) },
+            text = {
+                Text(
+                    text = "Android 需要「所有文件访问」权限，WoW Forever 才能读取和更新游戏文件。\n\n请在下一个界面开启「允许管理所有文件」。",
+                    fontSize = 13.sp,
+                    color = Color(0xFFE2E8F0),
+                    lineHeight = 18.sp
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showStoragePermissionDialog = false
+                        WowStorageAccess.request(context)
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = WowBronze, contentColor = Color.White),
+                    shape = RoundedCornerShape(10.dp)
+                ) {
+                    Text("打开设置", fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showStoragePermissionDialog = false }) {
+                    Text("取消", color = WowMuted)
+                }
+            },
+            containerColor = Color(0xFF1B2838),
+            shape = RoundedCornerShape(16.dp),
+        )
+    }
+
+    if (showAppUpdateDialog) {
+        appUpdate?.let { update ->
+            AlertDialog(
+                onDismissRequest = {
+                    if (!isDownloadingAppUpdate) showAppUpdateDialog = false
+                },
+                title = {
+                    Text(
+                        text = "App Update Available (v${update.version})",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 17.sp,
+                        color = WowGold,
+                    )
+                },
+                text = {
+                    Column {
+                        if (update.notes.isNotBlank()) {
+                            Text(
+                                text = renderReleaseNotes(update.notes),
+                                fontSize = 12.sp,
+                                color = Color(0xFFCBD5E1),
+                                lineHeight = 16.sp,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(max = 240.dp)
+                                    .verticalScroll(rememberScrollState()),
+                            )
+                            Spacer(modifier = Modifier.height(16.dp))
+                        }
+                        if (isDownloadingAppUpdate) {
+                            Text(
+                                text = "下载中：${(appUpdateProgress * 100).toInt()}%",
+                                fontSize = 12.sp,
+                                color = WowGold,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+                            LinearProgressIndicator(
+                                progress = { appUpdateProgress },
+                                modifier = Modifier.fillMaxWidth(),
+                                color = WowGold,
+                            )
+                        }
+                    }
+                },
+                confirmButton = {
+                    Button(
+                        onClick = ::performAppUpdate,
+                        enabled = !isDownloadingAppUpdate,
+                        colors = ButtonDefaults.buttonColors(containerColor = WowBronze, contentColor = Color.White),
+                        shape = RoundedCornerShape(10.dp),
+                    ) {
+                        Text(
+                            text = when {
+                                isDownloadingAppUpdate -> "下载中…"
+                                downloadedApk?.exists() == true -> "立即安装"
+                                else -> "立即更新"
+                            },
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                },
+                dismissButton = {
+                    if (!isDownloadingAppUpdate) {
+                        TextButton(onClick = { showAppUpdateDialog = false }) {
+                            Text("LATER", color = WowMuted)
+                        }
+                    }
+                },
+                containerColor = Color(0xFF1B2838),
+                shape = RoundedCornerShape(16.dp),
+            )
+        }
+    }
+
+    if (showAppUpdatePermissionDialog) {
+        AlertDialog(
+            onDismissRequest = { showAppUpdatePermissionDialog = false },
+            title = {
+                Text(
+                    text = "Install Permission Required",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 17.sp,
+                    color = WowGold,
+                )
+            },
+            text = {
+                Text(
+                    text = "Android requires permission to install apps from WoW Forever.\n\nPlease enable 'Allow from this source' on the next screen.",
+                    fontSize = 13.sp,
+                    color = Color(0xFFE2E8F0),
+                    lineHeight = 18.sp,
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showAppUpdatePermissionDialog = false
+                        pendingInstallPermission = true
+                        AppUpdater.openInstallPermissionSettings(context)
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = WowBronze, contentColor = Color.White),
+                    shape = RoundedCornerShape(10.dp),
+                ) {
+                    Text("OPEN SETTINGS", fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showAppUpdatePermissionDialog = false }) {
+                    Text("CANCEL", color = WowMuted)
+                }
+            },
+            containerColor = Color(0xFF1B2838),
+            shape = RoundedCornerShape(16.dp),
+        )
+    }
+}
+
+private fun prefs(context: Context) = context.getSharedPreferences("wow_forever", Context.MODE_PRIVATE)
+
+/** The build the player chose to keep. While it is the installed one, newer builds are not advertised. */
+private object BuildPin {
+    private const val KEY = "pinned_client_version"
+
+    fun load(context: Context): String? = prefs(context).getString(KEY, null)
+
+    fun save(context: Context, version: String?) {
+        prefs(context).edit().apply { if (version == null) remove(KEY) else putString(KEY, version) }.apply()
+    }
+}
+
+/**
+ * The Battle.net region WoW logs into. Without the Battle.net app to pick one, WoW stops at a region picker before
+ * login, so the launcher writes it to Config.wtf as the portal.
+ */
+enum class GameRegion(val label: String) {
+    US("Americas"), EU("Europe"), KR("Korea"), TW("Taiwan"), CN("China");
+
+    /** The region's name in Blizzard's patch server tables. */
+    val cdnRegion get() = name.lowercase()
+
+    companion object {
+        private const val KEY_REGION = "region"
+
+        /** The region picked in the launcher, or null to keep the install's current portal. */
+        fun saved(context: Context): GameRegion? = prefs(context).getString(KEY_REGION, null)?.let(::of)
+
+        fun save(context: Context, region: GameRegion) {
+            prefs(context).edit().putString(KEY_REGION, region.name).apply()
+        }
+
+        fun current(context: Context, gamePath: String): GameRegion = saved(context) ?: of(portalOf(File(gamePath))) ?: US
+
+        private fun of(portal: String) = entries.firstOrNull { it.name.equals(portal, ignoreCase = true) }
+    }
+}
+
+/** The 16:9 render budget, before it's reshaped to the window's aspect ratio. Defaults to the GPU profile's size. */
+enum class RenderResolution(val size: String, val label: String) {
+    HD("1280x720", "720p"), HD_PLUS("1600x900", "900p"), FULL_HD("1920x1080", "1080p");
+
+    companion object {
+        private const val KEY_RESOLUTION = "resolution"
+
+        fun current(context: Context, default: String): RenderResolution =
+            prefs(context).getString(KEY_RESOLUTION, null)?.let { saved -> entries.firstOrNull { it.name == saved } }
+                ?: entries.first { it.size == default }
+
+        fun save(context: Context, resolution: RenderResolution) {
+            prefs(context).edit().putString(KEY_RESOLUTION, resolution.name).apply()
+        }
+    }
+}
+
+object GamePath {
+    private const val KEY_GAME_PATH = "game_path"
+
+    private val defaultPath = File(Environment.getExternalStorageDirectory(), "WoW Forever")
+
+    data class Status(
+        val exeExists: Boolean = false,
+        val dataExists: Boolean = false,
+        val buildInfoExists: Boolean = false,
+        val products: Set<String> = emptySet(),
+        val hasStorageAccess: Boolean = true,
+    ) {
+        val hasForever get() = TARGET_PRODUCT in products
+        val isLegacyBeta get() = !hasForever && LEGACY_PRODUCT in products
+        val isWrongGame get() = buildInfoExists && products.isNotEmpty() && !hasForever && !isLegacyBeta
+        val needsInstall get() = !isWrongGame && !(hasForever && dataExists)
+        val isReady get() = exeExists && dataExists && hasForever && hasStorageAccess
+    }
+
+    fun status(context: Context, path: String): Status {
+        val root = File(path)
+        return Status(
+            exeExists = File(root, "$FLAVOR_DIR/$EXE_NAME").exists(),
+            dataExists = File(root, "Data").listFiles()?.isNotEmpty() == true,
+            buildInfoExists = File(root, BUILD_INFO).isFile,
+            products = productsOf(root),
+            hasStorageAccess = app.gamenative.utils.CustomGameScanner.hasStoragePermission(context, path),
+        )
+    }
+
+    /**
+     * The folder the user picked, as long as it still exists. Otherwise the first default location (internal storage, then
+     * each SD card) that holds an install, preferring the full release over the beta.
+     */
+    fun load(context: Context): String {
+        val saved = prefs(context).getString(KEY_GAME_PATH, null)?.let(::File)
+        if (saved != null && saved.isDirectory) return saved.absolutePath
+        val defaults = listOf(defaultPath) + context.getExternalFilesDirs(null).drop(1).filterNotNull()
+            .map { File(it.path.substringBefore("/Android/"), defaultPath.name) }
+        val usable = defaults.firstOrNull { TARGET_PRODUCT in productsOf(it) } ?: defaults.firstOrNull { LEGACY_PRODUCT in productsOf(it) }
+        return (usable ?: saved ?: defaultPath).absolutePath
+    }
+
+    /** Installs into [picked] if it's empty, or into a new "WoW Forever" folder inside it (e.g. an SD card's root). */
+    fun installDirFor(picked: File): File =
+        if (picked.listFiles().isNullOrEmpty()) picked else File(picked, defaultPath.name)
+
+    fun save(context: Context, path: String) {
+        prefs(context).edit().putString(KEY_GAME_PATH, path).apply()
+    }
+
+    fun isReady(context: Context, path: String = load(context)): Boolean =
+        path.isNotEmpty() && status(context, path).isReady
+
+    fun findGameRoot(picked: File): File? =
+        sequenceOf(picked, picked.parentFile, File(picked, "WoW Forever"), File(picked, "World of Warcraft"))
+            .filterNotNull()
+            .firstOrNull { File(it, BUILD_INFO).isFile }
+
+    fun freeSpaceBytes(path: String): Long =
+        generateSequence(File(path)) { it.parentFile }.firstOrNull { it.exists() }?.usableSpace ?: 0L
+
+    private fun productsOf(root: File) = WowClientDownloader.installedProducts(File(root, BUILD_INFO))
+}
+
+@Composable
+private fun InstallCard(isUpgrade: Boolean, gamePath: String, freeSpaceBytes: Long, enabled: Boolean, onChangeLocation: () -> Unit) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth(0.9f)
+            .border(1.dp, WowGold.copy(alpha = 0.6f), RoundedCornerShape(16.dp)),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF1E2838).copy(alpha = 0.85f)),
+        shape = RoundedCornerShape(16.dp),
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.Download, contentDescription = null, tint = WowGold, modifier = Modifier.size(20.dp))
+                Spacer(modifier = Modifier.width(8.dp))
+                SectionTitle(if (isUpgrade) "WoW Forever 已上线" else "安装魔兽世界", WowGold)
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = if (isUpgrade) {
+                    "This folder has the Forever beta, which Blizzard is retiring. Upgrade to install the full release into " +
+                        "$FLAVOR_DIR/. Your existing game data is reused, so only the new client downloads (about 100 MB)."
+                } else {
+                    "Downloads the ARM64 game client and archive indexes (about 250 MB) from Blizzard's CDN. The rest of the " +
+                        "game streams in as you play and can grow past 50 GB, so pick a location with room to spare."
+                },
+                fontSize = 12.sp,
+                color = Color(0xFFCBD5E1),
+                lineHeight = 16.sp,
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+            Text(
+                text = "Install location: $gamePath (${"%.1f".format(freeSpaceBytes / 1e9)} GB free)",
+                fontSize = 11.sp,
+                color = WowSubtle,
+            )
+            if (!isUpgrade) {
+                LinkButton("Change Install Location", Icons.Default.FolderOpen, enabled = enabled, onClick = onChangeLocation)
+                Text(
+                    text = "Already copied the game from a PC? Use Locate Existing Files below.",
+                    fontSize = 11.sp,
+                    color = WowSubtle,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SectionTitle(text: String, color: Color) {
+    Text(text = text, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, color = color)
+}
+
+@Composable
+private fun PrimaryButton(text: String, icon: ImageVector, enabled: Boolean, onClick: () -> Unit) {
+    Button(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = Modifier.fillMaxWidth(0.85f).height(56.dp),
+        colors = ButtonDefaults.buttonColors(containerColor = WowBronze, contentColor = Color.White),
+        shape = RoundedCornerShape(14.dp)
+    ) {
+        Icon(icon, contentDescription = null, modifier = Modifier.size(24.dp))
+        Spacer(modifier = Modifier.width(10.dp))
+        Text(text = text, fontSize = 15.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+    }
+}
+
+@Composable
+private fun LinkButton(text: String, icon: ImageVector, enabled: Boolean = true, onClick: () -> Unit) {
+    TextButton(onClick = onClick, enabled = enabled) {
+        Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp), tint = WowMuted)
+        Spacer(modifier = Modifier.width(6.dp))
+        Text(text, fontSize = 12.sp, color = WowMuted, maxLines = 1)
+    }
+}
+
+@Composable
+private fun <T> OptionMenu(
+    text: String,
+    icon: ImageVector,
+    options: List<T>,
+    selected: T,
+    optionLabel: (T) -> String,
+    enabled: Boolean,
+    onSelect: (T) -> Unit,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        LinkButton(text, icon, enabled) { expanded = true }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            options.forEach { option ->
+                DropdownMenuItem(
+                    text = { Text(optionLabel(option)) },
+                    trailingIcon = { if (option == selected) Icon(Icons.Default.Check, contentDescription = null, tint = WowGold) },
+                    onClick = {
+                        expanded = false
+                        if (option != selected) onSelect(option)
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun CheckItem(label: String, ready: Boolean) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(
+            imageVector = if (ready) Icons.Default.CheckCircle else Icons.Default.Warning,
+            contentDescription = null,
+            tint = if (ready) Color(0xFF48BB78) else Color(0xFFED8936),
+            modifier = Modifier.size(18.dp)
+        )
+        Spacer(modifier = Modifier.width(10.dp))
+        Text(text = label, fontSize = 13.sp, color = if (ready) Color(0xFFCBD5E1) else Color(0xFFED8936))
+    }
+}
+
+private class StorageAccessDeniedException(cause: Throwable) : Exception(cause)
+
+private fun Throwable.isPermissionDenied() =
+    message?.let { "EPERM" in it || "Operation not permitted" in it } == true
+
+private const val PROTON_VERSION = "proton-11.0-90624-arm64ec"
+private const val DXVK_VERSION = "2.4.1-wow-aarch64-test"
+
+private data class GpuProfile(val screenSize: String, val label: String, val family: String) {
+    companion object {
+        fun detect(context: Context) = if (isAdreno8xxDevice(context)) {
+            // nolrz 对齐 WoWBox（同设备跑通）；去掉 noconform,sysmem —— sysmem 在 Adreno 8xx 上是闪屏常见源。
+            GpuProfile("1280x720", "Adreno 8xx", "a8xx")
+        } else {
+            GpuProfile("1920x1080", "Adreno 740", "a7xx")
+        }
+
+        private fun isAdreno8xxDevice(context: Context): Boolean {
+            if (GPUInformation.isAdreno8Elite(context)) return true
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                val soc = Build.SOC_MODEL
+                if (listOf("SM8735", "SM8750", "SM8845", "SM8850").any { soc.contains(it, ignoreCase = true) }) return true
+            }
+            return Build.HARDWARE.contains("sun", ignoreCase = true)
+        }
+    }
+}
+
+/**
+ * Reshapes the GPU's 16:9 render budget to the current window's aspect ratio so the game fills
+ * non-16:9 screens (e.g. a foldable's near-square inner display) instead of being letterboxed.
+ * The pixel count stays the same as [baseSize], so GPU cost matches the 16:9 default.
+ */
+private fun fitScreenSizeToWindow(context: Context, baseSize: String): String {
+    val (windowWidth, windowHeight) = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        context.getSystemService(WindowManager::class.java).currentWindowMetrics.bounds.let { it.width() to it.height() }
+    } else {
+        context.resources.displayMetrics.let { it.widthPixels to it.heightPixels }
+    }
+    return fitScreenSize(baseSize, windowWidth, windowHeight)
+}
+
+internal fun fitScreenSize(baseSize: String, windowWidth: Int, windowHeight: Int): String {
+    if (windowWidth <= 0 || windowHeight <= 0) return baseSize
+    val (baseWidth, baseHeight) = baseSize.split("x").map { it.toInt() }
+    val aspect = maxOf(windowWidth, windowHeight).toFloat() / minOf(windowWidth, windowHeight)
+    val height = sqrt(baseWidth * baseHeight / aspect)
+    val width = height * aspect
+    return "${(width / 2).roundToInt() * 2}x${(height / 2).roundToInt() * 2}"
+}
+
+private fun prepareLaunch(
+    context: Context,
+    gameRoot: File,
+    gpu: GpuProfile,
+    displaySize: String,
+    renderSize: String,
+    driver: DriverEntry,
+    upscaler: String,
+    onStatus: (String) -> Unit,
+): String {
+    installBundledComponents(context, onStatus)
+    Timber.i("wow: bundled components ready")
+
+    check(File(gameRoot, BUILD_INFO).exists()) { "Missing $BUILD_INFO in $gameRoot. Copy it from your WoW install." }
+    try {
+        // A switch interrupted by a crash is finished here, before anything reads Config.wtf. The order matters:
+        // the profile's Config.wtf is moved in first, then the resolution/region overrides land in that file, and
+        // only then are the sync cvars forced so the local bindings/macros win at login.
+        val addonsDir = File(gameRoot, "$FLAVOR_DIR/Interface/AddOns")
+        ConfigProfileStore.recover(gameRoot, addonsDir)
+        // A profile must never leave a Blizzard add-on disabled; the character-select/glue UI can hang without it.
+        if (File(ConfigProfileStore.root(gameRoot), "profiles.json").isFile) {
+            AddonManager.repairBlizzardAddons(addonsDir)
+        }
+        ensureGameConfig(gameRoot, renderSize, GameRegion.saved(context))
+        ConfigProfileStore.applyLaunchPolicy(gameRoot)
+    } catch (e: Exception) {
+        if (e.isPermissionDenied()) throw StorageAccessDeniedException(e)
+        throw e
+    }
+
+    val arm64Exe = File(gameRoot, "$FLAVOR_DIR/$EXE_NAME")
+    if (!arm64Exe.exists()) {
+        try {
+            WowClientDownloader.download(gameRoot, GameRegion.current(context, gameRoot.path).cdnRegion, onStatus)
+        } catch (e: Exception) {
+            if (!arm64Exe.exists()) throw IllegalStateException("Couldn't download $EXE_NAME: ${e.message}", e)
+            Timber.w(e, "Client update check failed, launching the existing $EXE_NAME")
+        }
+    }
+
+    onStatus("正在配置容器（${gpu.label}）…")
+    val containerManager = ContainerManager(context)
+    val config = containerConfig(gameRoot, gpu, displaySize, WowMachineIdentity.load(context), PerfMode.load(context), driver, upscaler)
+    val container = containerManager.getContainerById(CONTAINER_ID)
+    if (container == null) {
+        onStatus("首次创建运行环境…")
+        containerManager.createContainer(CONTAINER_ID, config)
+    } else {
+        container.loadData(config)
+        container.saveData()
+    }
+    check(containerManager.hasContainer(CONTAINER_ID)) { "Container creation failed. Check system storage and logs." }
+    containerManager.getContainerById(CONTAINER_ID)?.let { created ->
+        WoWUpscaler.applyTo(created, upscaler, context)
+        applyWoW64Choice(created, onStatus)
+        created.saveData()
+
+        // The dedicated launcher never went through PluviaMain/SteamAppScreen, the only callers of this
+        // installer. Without it a fresh/removed imagefs has no guest Vulkan/SDL and Wine exits at startup.
+        onStatus("正在准备 bionic 运行环境…")
+        val imageFsReady = try {
+            com.winlator.xenvironment.ImageFsInstaller.installIfNeededFuture(
+                context,
+                context.assets,
+                created,
+            ) { progress -> onStatus("安装运行环境 ${progress}%") }.get()
+        } catch (e: Exception) {
+            Timber.e(e, "imagefs install failed")
+            false
+        }
+        check(imageFsReady) { "无法准备 bionic 运行环境（imagefs_bionic.txz）" }
+        Timber.i("wow: imagefs ready")
+    }
+    Timber.i("wow: container ready id=%s", CONTAINER_ID)
+    if (BattleNetBrowserLogin.enabled(context)) {
+        // Even an empty login.txt can select the password path instead of the launcher session.
+        File(gameRoot, "${FLAVOR_DIR}/login.txt").delete()
+    }
+    return CONTAINER_ID
+}
+
+/** Two container profiles: Standard for passive cooling, Max for playing on a cooler. */
+private enum class PerfMode(val pref: String) {
+    STANDARD("standard"),
+    MAX("max");
+
+    companion object {
+        // One stored choice: the launcher's section and the root tuning read the same value.
+        fun load(context: Context): PerfMode =
+            if (app.gamenative.powercontrol.WoWPerfSettings.mode(context) == app.gamenative.powercontrol.WoWPerfPlan.Mode.MAX) MAX else STANDARD
+
+        fun save(context: Context, mode: PerfMode) {
+            app.gamenative.powercontrol.WoWPerfSettings.saveMode(
+                context,
+                if (mode == MAX) app.gamenative.powercontrol.WoWPerfPlan.Mode.MAX else app.gamenative.powercontrol.WoWPerfPlan.Mode.BALANCED,
+            )
+        }
+    }
+}
+
+private fun containerConfig(
+    gameRoot: File,
+    gpu: GpuProfile,
+    screenSize: String,
+    identity: WowMachineIdentity,
+    perfMode: PerfMode,
+    driver: DriverEntry,
+    upscaler: String,
+): JSONObject {
+    val samsungEnv = if (Build.MANUFACTURER.equals("samsung", ignoreCase = true)) " FD_DEV_FEATURES=enable_tp_ubwc_flag_hint=1" else ""
+    // Max (cooler): DXVK caches dynamic resources and shortens the frame queue. Esync stays off in both
+    // profiles: this Proton build hangs prefix initialization with WINEESYNC=1 (observed on-device).
+    // PROTON_NO_NTSYNC stays in both: the ntsync driver hung sockets here.
+    val dxvkEnv = if (perfMode == PerfMode.MAX)
+        "DXVK_CONFIG=dxvk.cachedDynamicResources=c,dxvk.maxFrameLatency=1"
+    else
+        ""
+    val wineDebug = if (WoWDiagnostics.wineDebugNextLaunch) "err+all,+winsock" else "err+all"
+    val envVars = "PROTON_NO_NTSYNC=1 WINEESYNC=0 WINEDEBUG=$wineDebug WRAPPER_MAX_IMAGE_COUNT=0 ZINK_DESCRIPTORS=lazy ZINK_DEBUG=compact,deck_emu MESA_SHADER_CACHE_DISABLE=false MESA_SHADER_CACHE_MAX_SIZE=512MB mesa_glthread=true $dxvkEnv MESA_VK_WSI_PRESENT_MODE=mailbox TU_DEBUG=${driver.tuDebug} VKD3D_SHADER_MODEL=6_0 PULSE_LATENCY_MSEC=144 ${WowMachineIdentity.HOSTNAME_ENV}=${identity.computerName}$samsungEnv"
+    WoWDiagnostics.consumeWineDebug()
+    return JSONObject().apply {
+        put("id", CONTAINER_ID)
+        put("name", "WoW Forever")
+        put("screenSize", screenSize)
+        put("envVars", envVars)
+        put("graphicsDriver", "Wrapper")
+        put("graphicsDriverVersion", driver.name)
+        put("graphicsDriverConfig", "version=${driver.name},adrenotoolsTurnip=${if (driver.turnip) 1 else 0},resourceType=buffer,bcnEmulation=auto,quality=high")
+        put("displayRenderer", "vulkan")
+        put("displayServer", "x11")
+        put("dxwrapper", "dxvk-$DXVK_VERSION-1")
+        put("dxwrapperConfig", "version=$DXVK_VERSION-1")
+        put("wineVersion", "$PROTON_VERSION-1")
+        put("containerVariant", "bionic")
+        put("fexcoreVersion", "2609-0")
+        put("drives", "D:/storage/emulated/0/DownloadE:/data/data/${BuildConfig.APPLICATION_ID}/storageG:${gameRoot.path}")
+        put("executablePath", "G:\\$FLAVOR_DIR\\$EXE_NAME")
+        put("execArgs", "-d3d11")
+        put("showFPS", true)
+        // Keep running in the background: a suspended client drops its Battle.net connection, e.g. while the
+        // player fetches an authenticator code from another app.
+        put("suspendPolicy", Container.SUSPEND_POLICY_NEVER)
+        put("startupSelection", Container.STARTUP_SELECTION_AGGRESSIVE.toInt())
+        // ARM64EC Wine runs the native client without the WoW64 bridge; a first-boot failure flips this back (applyWoW64Choice).
+        put("wow64Mode", false)
+        put("wincomponents", "direct3d=0,directsound=0,directinput8=0,directinput=0,directmusic=0,directshow=0,directplay=0,vcrun2010=0,wmdecoder=0,opengl=0")
+    }
+}
+
+private val CONFIG_DEFAULTS = linkedMapOf(
+    "agentUID" to "\"$TARGET_PRODUCT\"",
+    "gxApi" to "\"D3D11\"",
+    "textLocale" to "\"enUS\"",
+    "audioLocale" to "\"enUS\"",
+    "gxMaximize" to "\"1\"",
+    "graphicsQuality" to "\"0\"",
+    "ResampleQuality" to "\"0\"",
+    "RenderScale" to "\"1\"",
+    "farclip" to "\"1200\"",
+    "horizonClip" to "\"1200\"",
+    "RAIDfarclip" to "\"1200\"",
+    "RAIDhorizonClip" to "\"1200\"",
+    "shadowMode" to "\"0\"",
+    "graphicsShadowQuality" to "\"0\"",
+    "raidGraphicsShadowQuality" to "\"0\"",
+    "worldBaseMip" to "\"0\"",
+    "RAIDworldBaseMip" to "\"0\"",
+    "graphicsTextureResolution" to "\"2\"",
+    "raidGraphicsTextureResolution" to "\"2\"",
+    "componentTextureLevel" to "\"0\"",
+    "RAIDcomponentTextureLevel" to "\"0\"",
+    "entityShadowFadeScale" to "\"0\"",
+    "refraction" to "\"0\"",
+    "groundEffectDensity" to "\"16\"",
+    "GamePadEnable" to "\"1\"",
+    "InputDeviceInterfaceStyle" to "\"1\"",
+    // Answers the first-run Screen Narrator prompt, which otherwise blocks login.txt auto-login.
+    "showScreenNarrationDialog" to "\"0\"",
+    "accessibilityScreenNarrationEnabled" to "\"0\"",
+)
+
+internal fun ensureGameConfig(root: File, screenSize: String, region: GameRegion?) {
+    val flavorDir = File(root, FLAVOR_DIR)
+    flavorDir.mkdirs()
+    val flavorInfo = File(flavorDir, ".flavor.info")
+    if (!flavorInfo.exists()) {
+        flavorInfo.writeText("Product Flavor!STRING:0\n$TARGET_PRODUCT\n")
+    }
+    // The CN client ships Chinese text and audio only; an enUS config asks for data the CN build doesn't carry.
+    val portal = region?.name ?: portalOf(root)
+    val china = region == GameRegion.CN || (region == null && portal.equals("cn", ignoreCase = true))
+    val defaults = if (china) {
+        CONFIG_DEFAULTS + mapOf("textLocale" to "\"zhCN\"", "audioLocale" to "\"zhCN\"")
+    } else {
+        CONFIG_DEFAULTS
+    }
+    // Handheld defaults are only written on first boot so in-game changes stick, with the region's language and a
+    // few exceptions that are forced on every launch. gxApi: DXVK only works with D3D11, and a config copied from a
+    // Mac would otherwise select Metal. Resolutions match the container, which the launcher sizes: WoW's "auto" picks
+    // a 720p size because it sees a low-end Intel GPU via Wine, and saves that size on exit as if the player chose it.
+    // The portal is the region picked in the launcher, or kept as is (filled from the install's region when
+    // missing); without the Battle.net app to supply it, WoW otherwise stops at a region picker before login.
+    val configWtf = File(root, CONFIG_WTF)
+    val betaConfigWtf = File(root, "$LEGACY_FLAVOR_DIR/WTF/Config.wtf")
+    if (!configWtf.exists() && betaConfigWtf.isFile) {
+        // Carry the player's settings over from the beta, minus the lines that pointed it at the beta servers.
+        configWtf.parentFile?.mkdirs()
+        val betaOnly = listOf("SET portal ", "SET agentUID ", "SET CACHE-")
+        val carried = betaConfigWtf.readLines().filterNot { line -> betaOnly.any { line.startsWith(it, ignoreCase = true) } }
+        configWtf.writeText((carried + "SET agentUID ${defaults.getValue("agentUID")}").joinToString("\n") + "\n")
+    }
+    if (!configWtf.exists()) {
+        configWtf.parentFile?.mkdirs()
+        configWtf.writeText(defaults.entries.joinToString("\n") { "SET ${it.key} ${it.value}" } + "\n")
+    }
+
+    val forced = mapOf(
+        "gxApi" to defaults.getValue("gxApi"),
+        // agentUID must be re-written every launch: the game drops it when it saves Config.wtf,
+        // and without it the SSO login can't tell which product's realm list to fetch.
+        "agentUID" to defaults.getValue("agentUID"),
+        "portal" to "\"$portal\"",
+    ) + (if (china) {
+        // The CN build has no other locale's data, so the two language keys are forced with the portal. Switching
+        // back to an international region leaves them alone; in-game changes stick there.
+        mapOf("textLocale" to defaults.getValue("textLocale"), "audioLocale" to defaults.getValue("audioLocale"))
+    } else {
+        emptyMap()
+    }) + RESOLUTION_KEYS.associateWith { "\"$screenSize\"" }
+    val forcedLines = forced.map { (key, value) -> "SET $key $value" }
+    val original = configWtf.readLines()
+    if (!original.containsAll(forcedLines)) {
+        val kept = original.filterNot { line -> forced.keys.any { line.startsWith("SET $it ", ignoreCase = true) } }
+        configWtf.writeText((kept + forcedLines).joinToString("\n") + "\n")
+    }
+}
+
+private val RESOLUTION_KEYS = listOf("gxFullscreenResolution", "gxWindowedResolution")
+
+private const val CONFIG_WTF = "$FLAVOR_DIR/WTF/Config.wtf"
+
+// The portal Config.wtf already points at, else the install's region from .build.info. Runs while the launcher is
+// composed, before storage access may be granted: after a reinstall, files the old install left can't be read yet.
+private fun portalOf(root: File) =
+    runCatching { File(root, CONFIG_WTF).takeIf { it.isFile }?.readLines() }.getOrNull()
+        ?.firstOrNull { it.startsWith("SET portal ", ignoreCase = true) }
+        ?.substringAfter(" ")?.substringAfter(" ")?.trim('"')?.takeIf { it.isNotBlank() }
+        ?: WowClientDownloader.readBuildInfo(File(root, BUILD_INFO))?.get("Branch")?.takeIf { it.isNotBlank() }?.uppercase()
+        ?: WowClientDownloader.defaultBranch().uppercase()
+
+private fun installBundledComponents(context: Context, onStatus: (String) -> Unit) {
+    onStatus("准备离线容器组件…")
+    app.gamenative.utils.WowContainerFiles.seed(context)
+    app.gamenative.utils.WowContainerFiles.invalidateImageFsIfIncomplete(context)
+    DriverCatalog.BUNDLED_ASSETS.forEach { (name, asset) ->
+        installDriver(context, name, asset, onStatus)
+    }
+
+    val protonDir = File(ImageFs.getSharedProtonDir(context), PROTON_VERSION)
+    if (!File(protonDir, "profile.json").exists() || !File(protonDir, "bin/wine").exists()) {
+        onStatus("解压 Proton 11 ARM64EC（约 10 秒）…")
+        val protonAsset = "$PROTON_VERSION.wcp"
+        check(bundledAssetExists(context, protonAsset)) {
+            "APK 缺少组件包 assets/bundled_components/$protonAsset；请安装完整构建或先运行 tools/fetch_components.sh 重新打包。"
+        }
+        check(extractBundledWcp(context, protonAsset, protonDir)) {
+            "解压 Proton 失败：assets/bundled_components/$protonAsset 无法解压（文件损坏或磁盘空间不足）。"
+        }
+        File(protonDir, "bin").listFiles()?.forEach {
+            it.setExecutable(true, false)
+            it.setReadable(true, false)
+        }
+    }
+
+    val dxvkDir = File(ContentsManager.getContentTypeDir(context, ContentProfile.ContentType.CONTENT_TYPE_DXVK), DXVK_VERSION)
+    if (!File(dxvkDir, "profile.json").exists()) {
+        onStatus("解压 DXVK ARM64…")
+        val primary = "dxvk-$DXVK_VERSION.wcp"
+        val fallback = "dxvk-2.4.1-wow-aarch64-test.wcp"
+        val picked = when {
+            bundledAssetExists(context, primary) -> primary
+            bundledAssetExists(context, fallback) -> fallback.also { Timber.w("DXVK %s missing; falling back to %s", primary, it) }
+            else -> null
+        }
+        if (picked == null) {
+            Timber.e("APK is missing both %s and %s", primary, fallback)
+        } else if (!extractBundledWcp(context, picked, dxvkDir)) {
+            Timber.e("Failed to extract DXVK from %s", picked)
+        }
+    }
+
+    // 1.4.2 installs the bionic libs during setupWineSystemFiles; this only guarantees the shared home root.
+    ImageFsInstaller.ensureSharedHomeRoot(context, ImageFs.find(context).rootDir)
+    ContentsManager(context).syncContents()
+}
+
+private fun installDriver(context: Context, driverName: String, assetZip: String, onStatus: (String) -> Unit) {
+    val driverDir = File(context.filesDir, "contents/adrenotools/$driverName")
+    if (File(driverDir, "meta.json").exists()) return
+    onStatus("正在安装驱动 $driverName…")
+    driverDir.mkdirs()
+    if (!FileUtils.extractZipFromAssets(context, "bundled_components/$assetZip", driverDir)) {
+        Timber.e("Error extracting driver $driverName from $assetZip")
+    }
+}
+
+
+private fun bundledAssetExists(context: Context, name: String): Boolean =
+    runCatching { context.assets.list("bundled_components")?.contains(name) == true }.getOrDefault(false)
+
+private fun extractBundledWcp(context: Context, assetName: String, destination: File): Boolean {
+    destination.mkdirs()
+    return TarCompressorUtils.extract(TarCompressorUtils.Type.ZSTD, context, "bundled_components/$assetName", destination)
+}
+
+
+@Composable
+private fun PerformanceSection(
+    upscaler: String,
+    onUpscalerChange: (String) -> Unit,
+    perfMode: PerfMode,
+    onPerfModeChange: (PerfMode) -> Unit,
+    diagnosticsArmed: Boolean,
+    onDiagnostics: (Boolean) -> Unit,
+) {
+    val context = LocalContext.current
+    var rootGranted by remember { mutableStateOf(PowerManager.rootGranted) }
+    var driverLabel by remember { mutableStateOf(PowerManager.driverLabel) }
+    var payloadReady by remember { mutableStateOf(WoWUpscaler.payloadReady(context)) }
+    var downloading by remember { mutableStateOf(false) }
+    var thermalEnabled by remember { mutableStateOf(app.gamenative.powercontrol.WoWPerfSettings.thermalGuard(context)) }
+    var threshold by remember { mutableStateOf(app.gamenative.powercontrol.WoWPerfSettings.threshold(context)) }
+    val scope = rememberCoroutineScope()
+
+    LaunchedEffect(Unit) {
+        rootGranted = PowerManager.rootGranted
+        driverLabel = PowerManager.driverLabel
+        payloadReady = WoWUpscaler.payloadReady(context)
+    }
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+        SectionTitle("性能与超分", WowGold)
+        Spacer(modifier = Modifier.height(6.dp))
+        Text(
+            text = "Root：" + when {
+                rootGranted -> "已授权（$driverLabel），性能模式可用"
+                else -> "未授权，性能模式不可用（游戏仍可启动）"
+            },
+            fontSize = 12.sp,
+            color = if (rootGranted) Color(0xFF48BB78) else WowSubtle,
+        )
+        Text(
+            text = "散热保护：超过 ${threshold}°C 或系统报告 SEVERE 时把频率交还系统，" +
+                "回落到 ${threshold - 5}°C 并持续 30 秒后才恢复性能模式。",
+            fontSize = 11.sp,
+            color = WowSubtle,
+        )
+        Spacer(modifier = Modifier.height(6.dp))
+        LinkButton(
+            text = if (perfMode == PerfMode.MAX) "性能模式：Max（散热器）" else "性能模式：Balanced",
+            icon = Icons.Default.Speed,
+            enabled = rootGranted,
+        ) {
+            onPerfModeChange(if (perfMode == PerfMode.MAX) PerfMode.STANDARD else PerfMode.MAX)
+            SnackbarManager.show("性能配置已切换，下一次启动生效")
+        }
+        LinkButton(
+            text = if (thermalEnabled) "散热保护：开" else "散热保护：关",
+            icon = Icons.Default.Warning,
+        ) {
+            thermalEnabled = !thermalEnabled
+            app.gamenative.powercontrol.WoWPerfSettings.saveThermalGuard(context, thermalEnabled)
+            app.gamenative.powercontrol.ThermalGuard.configure(thermalEnabled, threshold)
+        }
+        if (thermalEnabled) {
+            OptionMenu(
+                "散热阈值：${threshold}°C",
+                Icons.Default.Info,
+                listOf(65, 70, 75),
+                threshold,
+                { "$it°C" },
+                true,
+            ) {
+                threshold = it
+                app.gamenative.powercontrol.WoWPerfSettings.saveThreshold(context, it)
+                app.gamenative.powercontrol.ThermalGuard.configure(true, it)
+            }
+        }
+        OptionMenu(
+            "NPU 超分：${WoWUpscaler.label(upscaler)}",
+            Icons.Default.Speed,
+            WoWUpscaler.choices,
+            upscaler,
+            { WoWUpscaler.label(it) },
+            !downloading,
+        ) { onUpscalerChange(it) }
+        if (WoWUpscaler.active(upscaler)) {
+            Text(
+                text = if (payloadReady) {
+                    "超分组件就绪。显示 1080p，游戏内部按所选分辨率渲染后由 FSR 4.1 Lite 放大。"
+                } else {
+                    "超分组件未安装：首次启动游戏时会下载（约 65 MB），失败则按原生分辨率启动。"
+                },
+                fontSize = 11.sp,
+                color = if (payloadReady) WowSubtle else Color(0xFFED8936),
+            )
+            if (!payloadReady && !downloading) {
+                LinkButton("下载超分组件", Icons.Default.Download, enabled = !downloading) {
+                    downloading = true
+                    scope.launch {
+                        val ok = WoWUpscaler.ensurePayload(context) { }
+                        payloadReady = WoWUpscaler.payloadReady(context)
+                        downloading = false
+                        SnackbarManager.show(if (ok) "超分组件已安装" else "下载失败，请检查网络")
+                    }
+                }
+            }
+            if (!WoWUpscaler.npuCapable()) {
+                Text(
+                    text = "此设备没有 Hexagon NPU 计算节点，NPU 选项不可用；GPU 版本仍可使用。",
+                    fontSize = 11.sp,
+                    color = WowSubtle,
+                )
+            }
+        }
+        Spacer(modifier = Modifier.height(4.dp))
+        LinkButton(
+            text = if (diagnosticsArmed) "诊断登录：下次启动开启" else "诊断登录：关",
+            icon = Icons.Default.Build,
+            enabled = true,
+        ) { onDiagnostics(diagnosticsArmed) }
+    }
+}

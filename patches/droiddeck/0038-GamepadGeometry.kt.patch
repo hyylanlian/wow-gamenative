@@ -1,0 +1,10 @@
+diff --git a/overlay/app/src/main/java/app/gamenative/wow/input/GamepadGeometry.kt b/overlay/app/src/main/java/app/gamenative/wow/input/GamepadGeometry.kt
+index 988ab5f..bf79779 100644
+--- a/overlay/app/src/main/java/app/gamenative/wow/input/GamepadGeometry.kt
++++ b/overlay/app/src/main/java/app/gamenative/wow/input/GamepadGeometry.kt
+@@ -1,4 +1,4 @@
+-package com.droiddeck.launcher.input
++package app.gamenative.wow.input
+ 
+ import kotlin.math.min
+ 

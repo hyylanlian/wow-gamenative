@@ -1,0 +1,14 @@
+diff --git a/overlay/app/src/main/java/app/gamenative/wow/input/ControllerPortraitGeometry.kt b/overlay/app/src/main/java/app/gamenative/wow/input/ControllerPortraitGeometry.kt
+index d6958f7..6dd19f2 100644
+--- a/overlay/app/src/main/java/app/gamenative/wow/input/ControllerPortraitGeometry.kt
++++ b/overlay/app/src/main/java/app/gamenative/wow/input/ControllerPortraitGeometry.kt
+@@ -1,7 +1,7 @@
+-package com.droiddeck.launcher.input
++package app.gamenative.wow.input
+ 
+ import android.graphics.Rect
+-import com.droiddeck.launcher.input.GamepadGeometry.Box
++import app.gamenative.wow.input.GamepadGeometry.Box
+ import kotlin.math.min
+ 
+ internal class ControllerPortraitGeometry(

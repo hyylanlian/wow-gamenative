@@ -1,0 +1,10 @@
+diff --git a/overlay/app/src/main/java/app/gamenative/wow/input/InputTiming.kt b/overlay/app/src/main/java/app/gamenative/wow/input/InputTiming.kt
+index 0d2589c..4871b68 100644
+--- a/overlay/app/src/main/java/app/gamenative/wow/input/InputTiming.kt
++++ b/overlay/app/src/main/java/app/gamenative/wow/input/InputTiming.kt
+@@ -1,4 +1,4 @@
+-package com.droiddeck.launcher.input
++package app.gamenative.wow.input
+ 
+ import java.util.Locale
+ 

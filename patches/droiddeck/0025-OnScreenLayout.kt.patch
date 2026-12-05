@@ -1,0 +1,38 @@
+diff --git a/overlay/app/src/main/java/app/gamenative/wow/input/OnScreenLayout.kt b/overlay/app/src/main/java/app/gamenative/wow/input/OnScreenLayout.kt
+index 88ecec5..f0a53e2 100644
+--- a/overlay/app/src/main/java/app/gamenative/wow/input/OnScreenLayout.kt
++++ b/overlay/app/src/main/java/app/gamenative/wow/input/OnScreenLayout.kt
+@@ -1,10 +1,8 @@
+-package com.droiddeck.launcher.input
++package app.gamenative.wow.input
+ 
+ import android.content.Context
+ import android.graphics.Rect
+-import com.droiddeck.launcher.session.SessionPrefs
+-import com.droiddeck.launcher.session.SessionService
+-import com.droiddeck.launcher.session.SessionState
++import app.gamenative.wow.input.WoWDeckPrefs
+ import kotlin.math.abs
+ import kotlin.math.max
+ import kotlin.math.min
+@@ -13,7 +11,7 @@ import kotlin.math.roundToInt
+ object OnScreenLayout {
+     internal fun supportsFloatingSteamControls(controller: String, layout: SavedInputLayout?) =
+         layout?.overlay == true &&
+-            (controller == SessionPrefs.CONTROLLER_DECK || controller == SessionPrefs.CONTROLLER_STEAM)
++            (controller == WoWDeckPrefs.CONTROLLER_DECK || controller == WoWDeckPrefs.CONTROLLER_STEAM)
+ 
+     data class Dock(val portrait: Boolean, val grips: Boolean, val left: InputControl = InputControl.LS, val right: InputControl = InputControl.RS) {
+         companion object {
+@@ -228,10 +226,7 @@ object OnScreenLayout {
+         return saved.copy(elements = kept + added, aspect = main, rotated = elements, rotatedAspect = aspect, rotatedScale = scale)
+     }
+ 
+-    fun optionalControls(context: Context): Pair<Boolean?, Boolean?> {
+-        val steam = SessionState.mode == SessionService.MODE_STEAM && SessionState.deckPad
+-        return SessionPrefs.oscRearButtons(context).takeIf { steam } to SessionPrefs.oscTrackpads(context).takeIf { steam }
+-    }
++    fun optionalControls(context: Context): Pair<Boolean?, Boolean?> = null to null
+ 
+     fun editorElements(context: Context, layout: SavedInputLayout, width: Int, height: Int, edited: Boolean = false, safe: Rect = Rect()): List<InputSurfaceElement> {
+         val (rear, pads) = optionalControls(context)

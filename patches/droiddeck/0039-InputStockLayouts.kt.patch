@@ -1,0 +1,26 @@
+diff --git a/overlay/app/src/main/java/app/gamenative/wow/input/InputStockLayouts.kt b/overlay/app/src/main/java/app/gamenative/wow/input/InputStockLayouts.kt
+index f3c451d..93eda7a 100644
+--- a/overlay/app/src/main/java/app/gamenative/wow/input/InputStockLayouts.kt
++++ b/overlay/app/src/main/java/app/gamenative/wow/input/InputStockLayouts.kt
+@@ -1,14 +1,12 @@
+-package com.droiddeck.launcher.input
++package app.gamenative.wow.input
+ 
+-import androidx.annotation.StringRes
+-import com.droiddeck.launcher.R
+ 
+-enum class DeckPanel(val id: String, val layout: String, val bindings: String, @StringRes val label: Int) {
+-    GAMEPAD("gamepad", "builtin.deck.gamepad", "preset.deck.gamepad", R.string.deck_tab_gamepad),
+-    GRIPS("grips", "builtin.deck.grips", "preset.deck.grips", R.string.deck_tab_grips),
+-    LEFT("left", "builtin.deck.left", "preset.deck.left", R.string.deck_tab_left),
+-    RIGHT("right", "builtin.deck.right", "preset.deck.right", R.string.deck_tab_right),
+-    BOTH("both", InputLibraries.DECK, InputStockLayouts.DECK, R.string.deck_tab_both);
++enum class DeckPanel(val id: String, val layout: String, val bindings: String, val label: String) {
++    GAMEPAD("gamepad", "builtin.deck.gamepad", "preset.deck.gamepad", "Gamepad"),
++    GRIPS("grips", "builtin.deck.grips", "preset.deck.grips", "Grips"),
++    LEFT("left", "builtin.deck.left", "preset.deck.left", "Left"),
++    RIGHT("right", "builtin.deck.right", "preset.deck.right", "Right"),
++    BOTH("both", InputLibraries.DECK, InputStockLayouts.DECK, "Both");
+ 
+     companion object {
+         fun from(id: String?) = entries.firstOrNull { it.id == id } ?: BOTH

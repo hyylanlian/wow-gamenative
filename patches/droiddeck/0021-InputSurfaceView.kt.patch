@@ -1,0 +1,185 @@
+diff --git a/overlay/app/src/main/java/app/gamenative/wow/input/InputSurfaceView.kt b/overlay/app/src/main/java/app/gamenative/wow/input/InputSurfaceView.kt
+index e0d0207..b099be2 100644
+--- a/overlay/app/src/main/java/app/gamenative/wow/input/InputSurfaceView.kt
++++ b/overlay/app/src/main/java/app/gamenative/wow/input/InputSurfaceView.kt
+@@ -1,6 +1,5 @@
+-package com.droiddeck.launcher.ui
++package app.gamenative.wow.input
+ 
+-import com.droiddeck.launcher.R
+ 
+ import android.annotation.SuppressLint
+ import android.content.Context
+@@ -16,31 +15,30 @@ import android.graphics.Typeface
+ import android.graphics.drawable.GradientDrawable
+ import android.view.Gravity
+ import android.view.HapticFeedbackConstants
++import android.view.Choreographer
+ import android.view.ViewConfiguration
+ import android.view.MotionEvent
+-import com.droiddeck.launcher.input.TouchpadGestures
+-import com.droiddeck.launcher.input.PointerGestures
++import app.gamenative.wow.input.TouchpadGestures
++import app.gamenative.wow.input.PointerGestures
+ import android.view.View
+ import android.view.ViewGroup
+ import android.widget.FrameLayout
+ import android.widget.LinearLayout
+ import android.widget.TextView
+-import com.droiddeck.launcher.input.InputRole
+-import com.droiddeck.launcher.input.InputControl
+-import com.droiddeck.launcher.input.InputSurfaceElement
+-import com.droiddeck.launcher.input.InputSurfaceStyle
+-import com.droiddeck.launcher.input.pointerSubset
+-import com.droiddeck.launcher.input.InputSurfaceSource
+-import com.droiddeck.launcher.input.InputElementKind
+-import com.droiddeck.launcher.input.InputAction
+-import com.droiddeck.launcher.input.InputButtonIcons
+-import com.droiddeck.launcher.input.InputButtonShape
+-import com.droiddeck.launcher.input.InputButtonImages
+-import com.droiddeck.launcher.input.PadBridge
+-import com.droiddeck.launcher.input.PadKit
+-import com.droiddeck.launcher.input.ThrottledRedraw
+-import com.droiddeck.launcher.input.pcKeyLabel
+-import com.droiddeck.launcher.session.SessionPrefs
++import app.gamenative.wow.input.InputRole
++import app.gamenative.wow.input.InputControl
++import app.gamenative.wow.input.InputSurfaceElement
++import app.gamenative.wow.input.InputSurfaceStyle
++import app.gamenative.wow.input.pointerSubset
++import app.gamenative.wow.input.InputSurfaceSource
++import app.gamenative.wow.input.InputElementKind
++import app.gamenative.wow.input.InputAction
++import app.gamenative.wow.input.InputButtonIcons
++import app.gamenative.wow.input.InputButtonShape
++import app.gamenative.wow.input.InputButtonImages
++import app.gamenative.wow.input.PadKit
++import app.gamenative.wow.input.ThrottledRedraw
++import app.gamenative.wow.input.pcKeyLabel
+ import kotlin.math.abs
+ import kotlin.math.atan2
+ import kotlin.math.hypot
+@@ -50,7 +48,7 @@ import kotlin.math.min
+ @SuppressLint("ViewConstructor")
+ class InputSurfaceView(
+     context: Context,
+-    private val pad: PadBridge? = null,
++    private val sink: InputSink? = null,
+     private var customLayout: List<InputSurfaceElement> = emptyList(),
+     val inputRole: InputRole = InputRole.SECONDARY,
+     private var surfaceStyle: InputSurfaceStyle = InputSurfaceStyle(),
+@@ -60,13 +58,26 @@ class InputSurfaceView(
+     private val elementSources = ArrayList<InputSurfaceSource>()
+     private var customCanvas: ViewGroup? = null
+     private val owners = HashMap<Int, View>()
++    private val router: InputRouter? = sink?.let {
++        InputRouter(it, ::startMotionTicker).also { router -> runCatching { router.setProfile(InputProfiles.active(context.applicationContext, false)) } }
++    }
++    private val pads: SurfacePadBus? = sink?.let { SurfacePadBus(it) }
++    private val ticker = object : Choreographer.FrameCallback {
++        private var last = 0L
++        override fun doFrame(frameTimeNanos: Long) {
++            val r = router ?: return
++            val dt = if (last == 0L) 1f / 60f else ((frameTimeNanos - last) / 1e9f).coerceIn(0f, .05f)
++            last = frameTimeNanos
++            if (r.tick(dt)) Choreographer.getInstance().postFrameCallback(this) else last = 0L
++        }
++    }
+     private var artwork: PadKit? = null
+     private val art by lazy(LazyThreadSafetyMode.NONE) { PadArt(context) }
+     private var artworkDpad = emptyList<HoldButton>()
+     private val artworkDpadBounds = RectF()
+     private var crossDpads = emptyList<Pair<List<HoldButton>, RectF>>()
+     private var requestedLayout = customLayout
+-    init { customLayout = surfaceStyle.shown(customLayout); addView(content, LayoutParams(-1, -1)); renderCustom(pad) }
++    init { customLayout = surfaceStyle.shown(customLayout); addView(content, LayoutParams(-1, -1)); renderCustom() }
+ 
+     val shownElements: List<InputSurfaceElement> get() = customLayout
+     var onTouchMiss: ((MotionEvent) -> Unit)? = null
+@@ -78,7 +89,6 @@ class InputSurfaceView(
+             val index = event.actionIndex
+             if (event.getToolType(index) == MotionEvent.TOOL_TYPE_MOUSE || !takesTouchAt(event.getX(index), event.getY(index)))
+                 forwardedPointers = forwardedPointers or (1 shl event.getPointerId(index))
+-            else if (onTouchMiss != null && SessionPrefs.lowLatency(context)) requestUnbufferedDispatch(event)
+         }
+         if (forwardedPointers == 0) return route(event)
+         var all = 0
+@@ -168,10 +178,14 @@ class InputSurfaceView(
+         customLayout = layout
+         if (sameElements) customCanvas?.requestLayout() else {
+             elementSources.forEach { it.close() }; elementSources.clear()
+-            owners.clear(); content.removeAllViews(); renderCustom(pad)
++            owners.clear(); content.removeAllViews(); renderCustom()
+         }
+     }
+ 
++    fun setProfile(profile: InputProfile) { router?.setProfile(profile) }
++
++    fun setInputEnabled(enabled: Boolean): Boolean = router?.setEnabled(enabled) == true
++
+     fun releaseInputs() {
+         val now = android.os.SystemClock.uptimeMillis()
+         val cancel = MotionEvent.obtain(now, now, MotionEvent.ACTION_CANCEL, 0f, 0f, 0)
+@@ -185,7 +199,7 @@ class InputSurfaceView(
+         if (visibility != VISIBLE) releaseInputs()
+     }
+ 
+-    private fun renderCustom(pad: PadBridge?) {
++    private fun renderCustom() {
+         artworkDpad = emptyList()
+         crossDpads = emptyList()
+         val canvas = object : ViewGroup(context) {
+@@ -225,9 +239,10 @@ class InputSurfaceView(
+         }
+         canvas.clipChildren = customLayout.none { it.kind == InputElementKind.STICK && (classic(it) || adaptive(it)) }
+         for (element in customLayout) {
+-            val source = pad?.let { InputSurfaceSource(it, inputRole, element).also { s -> elementSources += s } }
++            val source = if (sink != null && router != null && pads != null)
++                InputSurfaceSource(sink, router, pads, inputRole, element).also { s -> elementSources += s } else null
+             canvas.addView(when (element.kind) {
+-                InputElementKind.STICK -> StickView(context, element, source, element.floating, element.hideWhenIdle && pad != null)
++                InputElementKind.STICK -> StickView(context, element, source, element.floating, element.hideWhenIdle && sink != null)
+                 InputElementKind.TRACKPAD -> TrackpadView(context, element.control == InputControl.RIGHT_PAD, captioned = element.showLabel,
+                     stock = element.id == "legacy:${element.control.id}", source = source)
+                 InputElementKind.DPAD -> DirectionPad(context, element, source)
+@@ -296,9 +311,9 @@ class InputSurfaceView(
+ 
+     override fun onAttachedToWindow() {
+         super.onAttachedToWindow()
+-        if (pad != null && elementSources.isEmpty()) {
++        if (sink != null && elementSources.isEmpty()) {
+             owners.clear(); content.removeAllViews()
+-            renderCustom(pad)
++            renderCustom()
+         }
+     }
+ 
+@@ -538,7 +553,7 @@ class InputSurfaceView(
+             canvas.drawLine(cx, cy - reach, cx, cy + reach, guide)
+             captionPaint.textSize = 12 * density
+             captionPaint.color = if (touching) ACCENT else TEXT_DIM
+-            canvas.drawText((contentDescription?.toString() ?: if (right) context.getString(R.string.deck_right_trackpad) else context.getString(R.string.deck_left_trackpad)).uppercase(), cx, 28 * density, captionPaint)
++            canvas.drawText((contentDescription?.toString() ?: if (right) "RIGHT PAD" else "LEFT PAD").uppercase(), cx, 28 * density, captionPaint)
+             if (touching) {
+                 val radius = 56 * density
+                 glow.shader = RadialGradient(fingerX, fingerY, radius, ACCENT_GLOW, Color.TRANSPARENT, Shader.TileMode.CLAMP)
+@@ -871,7 +886,7 @@ class InputSurfaceView(
+             if (action == null) return emptyList()
+             val codes = listOf(action.up, action.right, action.down, action.left).zip(CARDINAL) +
+                 if (cardinalOnly) emptyList() else action.diagonals.orEmpty().zip(DIAGONAL)
+-            return codes.filter { it.first != 0 }.map { (code, unit) -> unit to pcKeyLabel(context, code) }
++            return codes.filter { it.first != 0 }.map { (code, unit) -> unit to pcKeyLabel(code) }
+         }
+ 
+         private fun View.drawDirectionLabels(canvas: Canvas, source: InputSurfaceSource?, cardinalOnly: Boolean, cx: Float, cy: Float,
+@@ -925,4 +940,8 @@ class InputSurfaceView(
+             }
+ 
+     }
+-}
++    private fun startMotionTicker() {
++        ticker.let { Choreographer.getInstance().removeFrameCallback(it); Choreographer.getInstance().postFrameCallback(it) }
++    }
++
++}
+\ No newline at end of file

@@ -1,0 +1,10 @@
+diff --git a/overlay/app/src/main/java/app/gamenative/wow/input/AxisPacing.kt b/overlay/app/src/main/java/app/gamenative/wow/input/AxisPacing.kt
+index 2170ab5..ef3d16f 100644
+--- a/overlay/app/src/main/java/app/gamenative/wow/input/AxisPacing.kt
++++ b/overlay/app/src/main/java/app/gamenative/wow/input/AxisPacing.kt
+@@ -1,4 +1,4 @@
+-package com.droiddeck.launcher.input
++package app.gamenative.wow.input
+ 
+ internal class AxisPacing(private val intervalMs: Long) {
+     private var lastWriteAt = 0L

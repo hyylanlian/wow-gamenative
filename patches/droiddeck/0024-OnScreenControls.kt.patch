@@ -1,0 +1,129 @@
+diff --git a/overlay/app/src/main/java/app/gamenative/wow/input/OnScreenControls.kt b/overlay/app/src/main/java/app/gamenative/wow/input/OnScreenControls.kt
+index 142846a..94564a5 100644
+--- a/overlay/app/src/main/java/app/gamenative/wow/input/OnScreenControls.kt
++++ b/overlay/app/src/main/java/app/gamenative/wow/input/OnScreenControls.kt
+@@ -1,4 +1,4 @@
+-package com.droiddeck.launcher.input
++package app.gamenative.wow.input
+ 
+ import android.annotation.SuppressLint
+ import android.content.Context
+@@ -13,10 +13,9 @@ import android.view.MotionEvent
+ import android.view.View
+ import android.view.WindowInsets
+ import android.widget.FrameLayout
+-import com.droiddeck.launcher.ui.InputSurfaceView
+ 
+-class OnScreenControls(context: Context, pad: PadBridge?, val dock: OnScreenLayout.Dock? = null) : FrameLayout(context) {
+-    private val surface = InputSurfaceView(context, pad, inputRole = InputRole.PRIMARY, haptics = dock != null)
++class OnScreenControls(context: Context, private val sink: InputSink?, val dock: OnScreenLayout.Dock? = null, private val onMenu: () -> Unit = {}) : FrameLayout(context) {
++    private val surface = InputSurfaceView(context, sink, inputRole = InputRole.PRIMARY, haptics = dock != null)
+     private var layout: SavedInputLayout? = null
+     private val safe = Rect()
+     private var viewWidth = 0
+@@ -32,18 +31,28 @@ class OnScreenControls(context: Context, pad: PadBridge?, val dock: OnScreenLayo
+     var isPinnedOnly = false
+         private set
+     val hasPinned get() = layout?.elements?.any { it.alwaysShown } == true
+-    val inputSurface: com.droiddeck.launcher.ui.InputSurfaceView get() = surface
++    val inputSurface: InputSurfaceView get() = surface
+     var onTouchMiss: ((MotionEvent) -> Unit)?
+         get() = surface.onTouchMiss
+         set(value) { surface.onTouchMiss = value }
+ 
+     init {
+         addView(surface, LayoutParams(-1, -1))
++        isClickable = true
++        isFocusable = true
++        if (dock == null) {
++            val edge = (28 * resources.displayMetrics.density).toInt()
++            val handle = (resources.displayMetrics.heightPixels * 0.35f).toInt()
++            addView(MenuEdgeSwipe(context, right = false), LayoutParams(edge, handle, Gravity.START or Gravity.BOTTOM))
++            addView(MenuButton(context), LayoutParams((44 * resources.displayMetrics.density).toInt(),
++                (44 * resources.displayMetrics.density).toInt(), Gravity.TOP or Gravity.END))
++        }
+         val size = (QUICK_HIT_DP * 2 * resources.displayMetrics.density).toInt()
+         addView(quickToggle, LayoutParams(size, size, Gravity.START or Gravity.BOTTOM))
+     }
+ 
+     fun updateLayout(value: SavedInputLayout?) {
++        surface.setProfile(InputProfiles.active(context.applicationContext, false))
+         if (layout == value) return
+         releaseAll()
+         layout = value
+@@ -65,6 +74,15 @@ class OnScreenControls(context: Context, pad: PadBridge?, val dock: OnScreenLayo
+         render()
+     }
+ 
++    override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
++        super.onLayout(changed, left, top, right, bottom)
++        if (android.os.Build.VERSION.SDK_INT >= 29) {
++            val edge = (28 * resources.displayMetrics.density).toInt()
++            val top = (height * 0.65f).toInt()
++            systemGestureExclusionRects = listOf(Rect(0, top, edge, height))
++        }
++    }
++
+     fun setPinnedOnly(enabled: Boolean) {
+         if (isPinnedOnly == enabled) return
+         releaseAll()
+@@ -75,6 +93,50 @@ class OnScreenControls(context: Context, pad: PadBridge?, val dock: OnScreenLayo
+     private data class Placement(val layout: SavedInputLayout?, val width: Int, val height: Int, val safe: Rect, val buttonsOnly: Boolean,
+         val kit: PadKit?, val optional: Pair<Boolean?, Boolean?>)
+ 
++
++    private inner class MenuButton(context: Context) : View(context) {
++        private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xCC1A1A1A.toInt() }
++        override fun onDraw(canvas: Canvas) {
++            canvas.drawCircle(width / 2f, height / 2f, width * 0.42f, paint)
++            val t = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFFFFF.toInt(); textSize = width * 0.42f; textAlign = Paint.Align.CENTER }
++            canvas.drawText("≡", width / 2f, height / 2f + t.textSize * 0.35f, t)
++        }
++        override fun onTouchEvent(event: MotionEvent): Boolean {
++            if (event.actionMasked == MotionEvent.ACTION_UP) onMenu()
++            return true
++        }
++    }
++
++    private inner class MenuEdgeSwipe(context: Context, private val right: Boolean) : View(context) {
++        private var downX = 0f
++        private var armed = true
++        override fun onTouchEvent(event: MotionEvent): Boolean {
++            when (event.actionMasked) {
++                MotionEvent.ACTION_DOWN -> { downX = event.x; armed = true }
++                MotionEvent.ACTION_MOVE -> {
++                    val inward = if (right) downX - event.x else event.x - downX
++                    if (armed && inward > 28 * resources.displayMetrics.density) {
++                        armed = false
++                        onMenu()
++                    }
++                }
++                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> armed = false
++            }
++            return true
++        }
++    }
++
++    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
++        if (event.actionMasked == MotionEvent.ACTION_DOWN) {
++            app.gamenative.utils.WowRunLog.append("wow touch: controls down x=" + event.x + " y=" + event.y)
++        }
++        return super.dispatchTouchEvent(event)
++    }
++
++    fun setProfile(profile: InputProfile) = surface.setProfile(profile)
++
++    fun setInputEnabled(enabled: Boolean): Boolean = surface.setInputEnabled(enabled)
++
+     private fun placed(): List<InputSurfaceElement> {
+         val optional = OnScreenLayout.optionalControls(context)
+         val key = Placement(layout, viewWidth, viewHeight, Rect(safe), isButtonsOnly, PadKit.forOverlay(context, layout), optional)
+@@ -142,7 +204,7 @@ class OnScreenControls(context: Context, pad: PadBridge?, val dock: OnScreenLayo
+     }
+ 
+     private inner class QuickToggle(context: Context) : View(context) {
+-        var tint: Int? = ControllerPrefs.STEAM_BLUE
++        var tint: Int? = WoWInputPrefs.STEAM_BLUE
+         private val density = resources.displayMetrics.density
+         private var armed = false
+         private val fill = Paint(Paint.ANTI_ALIAS_FLAG)

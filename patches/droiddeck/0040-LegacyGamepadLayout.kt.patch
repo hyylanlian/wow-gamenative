@@ -1,0 +1,10 @@
+diff --git a/overlay/app/src/main/java/app/gamenative/wow/input/LegacyGamepadLayout.kt b/overlay/app/src/main/java/app/gamenative/wow/input/LegacyGamepadLayout.kt
+index 3284894..382334d 100644
+--- a/overlay/app/src/main/java/app/gamenative/wow/input/LegacyGamepadLayout.kt
++++ b/overlay/app/src/main/java/app/gamenative/wow/input/LegacyGamepadLayout.kt
+@@ -1,4 +1,4 @@
+-package com.droiddeck.launcher.input
++package app.gamenative.wow.input
+ 
+ import android.content.Context
+ import android.graphics.Rect

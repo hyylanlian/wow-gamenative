@@ -1,0 +1,1493 @@
+{
+  "suite": "wow-gamenative",
+  "upstream": "/root/wowarm/src/wow-arm/upstream",
+  "suite_version": "1",
+  "upstream_pin": {
+    "tag": "v1.4.2-prerelease",
+    "commit": "f674209e7dc2130f4f1495d51a1d7cb7da7550b1",
+    "tree": "5b28ae5b57c031a95f6935abd300b53de6ebb4e4",
+    "date": "2026-12-03",
+    "repo": "utkarshdalal/GameNative.git"
+  },
+  "tree_matches_pin": true,
+  "checks": [
+    {
+      "file": "app/build.gradle.kts",
+      "marker": "app-id",
+      "description": "Dedicated package id; the namespace stays app.gamenative so the upstream tree needs no package rename.",
+      "found": 0,
+      "already_applied": true
+    },
+    {
+      "file": "app/build.gradle.kts",
+      "marker": "version-code",
+      "description": "Integration build number for the wow24 release; every fresh checkout lands on 323.",
+      "found": 0,
+      "already_applied": true
+    },
+    {
+      "file": "app/build.gradle.kts",
+      "marker": "version-name",
+      "description": "WoW integration version for the wow24 release; every fresh checkout lands on wow24.",
+      "found": 0,
+      "already_applied": true
+    },
+    {
+      "file": "app/build.gradle.kts",
+      "marker": "ndk-version-env",
+      "description": "Lets the integration build use the NDK that is actually installed; the upstream default stays.",
+      "found": 0,
+      "already_applied": true
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/MainActivity.kt",
+      "marker": "wow-root",
+      "description": "Starts the WoW-only navigation graph instead of the store home. PluviaMain stays compiled but unused.",
+      "found": 0,
+      "already_applied": true
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/ui/screen/PluviaScreen.kt",
+      "marker": "wow-launcher-route",
+      "description": "The single entry route of the dedicated app.",
+      "found": 1,
+      "already_applied": true
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/powercontrol/drivers/PServerDriver.kt",
+      "marker": "su-transport",
+      "description": "Lets the same driver run its root commands over Magisk su instead of the PServer binder.",
+      "found": 0,
+      "already_applied": true
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/powercontrol/drivers/PServerDriver.kt",
+      "marker": "su-availability",
+      "description": "A su-backed driver is available without the PServer service.",
+      "found": 0,
+      "already_applied": true
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/powercontrol/drivers/PServerDriver.kt",
+      "marker": "su-execute",
+      "description": "Root commands take the injected transport when there is one; the binder path stays untouched.",
+      "found": 0,
+      "already_applied": true
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/powercontrol/PowerManager.kt",
+      "marker": "su-selection",
+      "description": "Falls back to Magisk su when the device has neither the Samsung SDK nor the PServer service.",
+      "found": 1,
+      "already_applied": true
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/powercontrol/PowerManager.kt",
+      "marker": "driver-status",
+      "description": "Exposes the selected driver so the UI can say whether performance mode is usable.",
+      "found": 1,
+      "already_applied": true
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/ui/screen/xserver/XServerScreen.kt",
+      "marker": "direct-launch",
+      "description": "Native ARM64 client starts without winhandler.exe; non-ARM64 executables keep the upstream path.",
+      "found": 0,
+      "already_applied": true
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/ui/screen/xserver/XServerScreen.kt",
+      "marker": "login-hook",
+      "description": "Browser Battle.net sign-in replaces the direct command when the launcher enabled it.",
+      "found": 0,
+      "already_applied": true
+    },
+    {
+      "file": "app/src/main/java/com/winlator/container/Container.java",
+      "marker": "media-paths",
+      "description": "Media conversion temp files follow the real package id.",
+      "found": 0,
+      "already_applied": true
+    },
+    {
+      "file": "app/src/main/java/com/winlator/container/Container.java",
+      "marker": "default-drives",
+      "description": "The default E: drive points at this package's private storage.",
+      "found": 0,
+      "already_applied": true
+    },
+    {
+      "file": "app/src/main/cpp/evshim/evshim.c",
+      "marker": "evshim-base",
+      "description": "The shim's fallback directory follows the dedicated package id.",
+      "found": 0,
+      "already_applied": true
+    },
+    {
+      "file": "app/src/main/java/com/winlator/xenvironment/components/BionicProgramLauncherComponent.java",
+      "marker": "evshim-base-path",
+      "description": "Publishes the real files dir to evshim instead of relying on its compiled-in fallback.",
+      "found": 1,
+      "already_applied": true
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/CrashHandler.kt",
+      "marker": "crash-path-doc",
+      "description": "The crash log path in the doc comment no longer names the upstream package.",
+      "found": 0,
+      "already_applied": true
+    },
+    {
+      "file": "app/build.gradle.kts",
+      "marker": "no-native-switch",
+      "description": "Adds -PwowNoNative so compile/unit-test checks work on hosts without the NDK.",
+      "found": 0,
+      "already_applied": true
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/ui/screen/xserver/XServerScreen.kt",
+      "marker": "wow-perf-start",
+      "description": "Starts the Wow extras (force flags, map count, capacity pinning) and the thermal guard with the power driver.",
+      "found": 1,
+      "already_applied": true
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/PluviaApp.kt",
+      "marker": "wow-input-field",
+      "description": "Holds the ported surface so teardown and the editor can reach it.",
+      "found": 1,
+      "already_applied": true
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/PluviaApp.kt",
+      "marker": "wow-input-teardown",
+      "description": "Drops the surface with the rest of the in-game views.",
+      "found": 1,
+      "already_applied": true
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/PluviaApp.kt",
+      "marker": "wow-perf-teardown",
+      "description": "Restores the Wow sysfs extras even when teardown does not go through the launcher callback.",
+      "found": 1,
+      "already_applied": true
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/ui/screen/xserver/XServerScreen.kt",
+      "marker": "input-surface-switch",
+      "description": "Chooses the ported surface; the legacy touchpad is not created at all in that mode.",
+      "found": 0,
+      "already_applied": true
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/ui/screen/xserver/XServerScreen.kt",
+      "marker": "input-controls-field",
+      "description": "The legacy controls view stays out of PluviaApp when the ported surface is active.",
+      "found": 0,
+      "already_applied": true
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/ui/screen/xserver/XServerScreen.kt",
+      "marker": "input-surface-view",
+      "description": "Adds the ported surface to the game frame instead of the legacy controls view.",
+      "found": 0,
+      "already_applied": true
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/ui/screen/xserver/XServerScreen.kt",
+      "marker": "input-edit-route",
+      "description": "QuickMenu's edit action opens the ported layout editor instead of the legacy element editor.",
+      "found": 0,
+      "already_applied": true
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/ui/screen/xserver/XServerScreen.kt",
+      "marker": "input-editor-dialog",
+      "description": "Compose dialog for the ported layout editor, driven from QuickMenu.",
+      "found": 1,
+      "already_applied": true
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/ui/screen/xserver/XServerScreen.kt",
+      "marker": "input-controls-toggle",
+      "description": "Menu's show/hide controls action drives the ported surface, since the legacy view is not in the tree.",
+      "found": 1,
+      "already_applied": true
+    },
+    {
+      "file": "app/build.gradle.kts",
+      "marker": "stable-debug-signing",
+      "description": "Debug builds use the keystore committed to the suite instead of each machine's ~/.android key.",
+      "found": 1,
+      "already_applied": true
+    },
+    {
+      "file": "app/build.gradle.kts",
+      "marker": "debug-signing",
+      "description": "Pinned debug key, unless the release keystore is configured.",
+      "found": 0,
+      "already_applied": true
+    },
+    {
+      "file": "app/src/main/AndroidManifest.xml",
+      "marker": "WOW-MANAGE-STORAGE",
+      "description": "Declare All-files access so Android 11+ Settings can grant MANAGE_EXTERNAL_STORAGE; without it the toggle is absent and the grant button is a no-op.",
+      "found": 1,
+      "already_applied": true
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/MainActivity.kt",
+      "marker": "WOW run-log-install",
+      "description": "Install the run/crash log before any UI so a first-run crash leaves the last milestone in Download/wow-run.log.",
+      "found": 1,
+      "already_applied": true
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/ui/screen/xserver/XServerScreen.kt",
+      "marker": "xs-container",
+      "description": "milestone",
+      "found": 1,
+      "already_applied": true
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/ui/screen/xserver/XServerScreen.kt",
+      "marker": "xs-state",
+      "description": "milestone",
+      "found": 1,
+      "already_applied": true
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/ui/screen/xserver/XServerScreen.kt",
+      "marker": "xs-display",
+      "description": "milestone",
+      "found": 1,
+      "already_applied": true
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/ui/screen/xserver/XServerScreen.kt",
+      "marker": "xs-xserver",
+      "description": "milestone",
+      "found": 1,
+      "already_applied": true
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/ui/screen/xserver/XServerScreen.kt",
+      "marker": "xs-patch-start",
+      "description": "milestone",
+      "found": 1,
+      "already_applied": true
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/ui/screen/xserver/XServerScreen.kt",
+      "marker": "xs-patch-common",
+      "description": "milestone",
+      "found": 1,
+      "already_applied": true
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/ui/screen/xserver/XServerScreen.kt",
+      "marker": "xs-patch-wine",
+      "description": "milestone",
+      "found": 1,
+      "already_applied": true
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/ui/screen/xserver/XServerScreen.kt",
+      "marker": "xs-patch-tweaks",
+      "description": "milestone",
+      "found": 1,
+      "already_applied": true
+    },
+    {
+      "file": "app/src/main/java/com/winlator/core/SharedComponents.java",
+      "marker": "shared-dir",
+      "description": "milestone",
+      "found": 1,
+      "already_applied": true
+    },
+    {
+      "file": "app/src/main/java/com/winlator/core/SharedComponents.java",
+      "marker": "shared-delete",
+      "description": "milestone",
+      "found": 1,
+      "already_applied": true
+    },
+    {
+      "file": "app/src/main/java/com/winlator/core/SharedComponents.java",
+      "marker": "shared-extract",
+      "description": "milestone",
+      "found": 1,
+      "already_applied": true
+    },
+    {
+      "file": "app/src/main/java/com/winlator/core/SharedComponents.java",
+      "marker": "shared-materialize",
+      "description": "milestone",
+      "found": 1,
+      "already_applied": true
+    },
+    {
+      "file": "app/src/main/java/com/winlator/container/ContainerManager.java",
+      "marker": "cm-begin",
+      "description": "milestone",
+      "found": 1,
+      "already_applied": true
+    },
+    {
+      "file": "app/src/main/java/com/winlator/container/ContainerManager.java",
+      "marker": "cm-file",
+      "description": "milestone",
+      "found": 1,
+      "already_applied": true
+    },
+    {
+      "file": "app/src/main/java/com/winlator/container/ContainerManager.java",
+      "marker": "cm-bundled-extract",
+      "description": "milestone",
+      "found": 1,
+      "already_applied": true
+    },
+    {
+      "file": "app/src/main/java/com/winlator/container/ContainerManager.java",
+      "marker": "cm-file-extract",
+      "description": "milestone",
+      "found": 1,
+      "already_applied": true
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/PluviaApp.kt",
+      "marker": "wow-run-log-app",
+      "description": "Install run/crash log last so it wraps CrashHandler and survives its failures.",
+      "found": 1,
+      "already_applied": true
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/ui/screen/xserver/XServerScreen.kt",
+      "marker": "touchpad-add-null-safe",
+      "description": "The ported input surface sets touchpadView to null; upstream addView(null) throws.",
+      "found": 0,
+      "already_applied": true
+    },
+    {
+      "file": "app/src/main/java/com/winlator/core/SharedComponents.java",
+      "marker": "shared-space",
+      "description": "diagnostics",
+      "found": 1,
+      "already_applied": true
+    },
+    {
+      "file": "app/src/main/java/com/winlator/core/TarCompressorUtils.java",
+      "marker": "tar-io-log",
+      "description": "diagnostics",
+      "found": 0,
+      "already_applied": true
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/ui/screen/xserver/XServerScreen.kt",
+      "marker": "guest-output-mirror",
+      "description": "Mirror guest stdout/stderr to Download/wow-guest.log for first-run diagnosis.",
+      "found": 1,
+      "already_applied": true
+    },
+    {
+      "file": "app/build.gradle.kts",
+      "marker": "wow-version-code",
+      "description": "Bump versionCode when the tree already carries an integrated value.",
+      "found": 0,
+      "already_applied": true
+    },
+    {
+      "file": "app/build.gradle.kts",
+      "marker": "wow-version-name",
+      "description": "Bump versionName when the tree already carries an integrated value.",
+      "found": 0,
+      "already_applied": true
+    },
+    {
+      "file": "app/build.gradle.kts",
+      "marker": "wow-version-code",
+      "description": "Bump an already-integrated versionCode.",
+      "found": 0,
+      "already_applied": true
+    },
+    {
+      "file": "app/build.gradle.kts",
+      "marker": "wow-version-name",
+      "description": "Bump an already-integrated versionName.",
+      "found": 0,
+      "already_applied": true
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/ui/screen/xserver/XServerScreen.kt",
+      "marker": "touch-passthrough",
+      "description": "Forward touches that miss the ported controls to the X server.",
+      "found": 1,
+      "already_applied": true
+    },
+    {
+      "file": "app/build.gradle.kts",
+      "marker": "wow-version-code",
+      "description": "Bump an already-integrated versionCode (superseded by the 323 bump).",
+      "found": 0,
+      "already_applied": true
+    },
+    {
+      "file": "app/build.gradle.kts",
+      "marker": "wow-version-name",
+      "description": "Bump an already-integrated versionName (superseded by the wow24 bump).",
+      "found": 0,
+      "already_applied": true
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/ui/screen/xserver/XServerScreen.kt",
+      "marker": "interop-input",
+      "description": "Route Compose-intercepted touches to the ported input surface.",
+      "found": 0,
+      "already_applied": true
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/ui/screen/xserver/XServerScreen.kt",
+      "marker": "force-close-guard",
+      "description": "Do not let a stale login failure force-close the running WoW session.",
+      "found": 0,
+      "already_applied": true
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/ui/screen/wow/WowClientDownloader.kt",
+      "marker": "known-builds-latest",
+      "description": "Expose the newest WoW Forever ARM64 builds in the rollback picker.",
+      "found": 0,
+      "already_applied": true
+    },
+    {
+      "file": "app/build.gradle.kts",
+      "marker": "wow-prefab-off",
+      "description": "Drop the prefab CLI dependency: only the unwired VR module would consume prefab packages.",
+      "found": 0,
+      "already_applied": false
+    },
+    {
+      "file": "settings.gradle.kts",
+      "marker": "wow-maven-mirrors",
+      "description": "Prefixed dependency repositories with reachable Aliyun mirrors; upstream repos stay as fallback.",
+      "found": 0,
+      "already_applied": false
+    }
+  ],
+  "notes": [
+    "app/build.gradle.kts [app-id]: already applied",
+    "app/build.gradle.kts [version-code]: already applied",
+    "app/build.gradle.kts [version-name]: already applied",
+    "app/build.gradle.kts [ndk-version-env]: already applied",
+    "app/src/main/java/app/gamenative/MainActivity.kt [wow-root]: already applied",
+    "app/src/main/java/app/gamenative/ui/screen/PluviaScreen.kt [wow-launcher-route]: already applied",
+    "app/src/main/java/app/gamenative/powercontrol/drivers/PServerDriver.kt [su-transport]: already applied",
+    "app/src/main/java/app/gamenative/powercontrol/drivers/PServerDriver.kt [su-availability]: already applied",
+    "app/src/main/java/app/gamenative/powercontrol/drivers/PServerDriver.kt [su-execute]: already applied",
+    "app/src/main/java/app/gamenative/powercontrol/PowerManager.kt [su-selection]: already applied",
+    "app/src/main/java/app/gamenative/powercontrol/PowerManager.kt [driver-status]: already applied",
+    "app/src/main/java/app/gamenative/ui/screen/xserver/XServerScreen.kt [direct-launch]: already applied",
+    "app/src/main/java/app/gamenative/ui/screen/xserver/XServerScreen.kt [login-hook]: already applied",
+    "app/src/main/java/com/winlator/container/Container.java [media-paths]: already applied",
+    "app/src/main/java/com/winlator/container/Container.java [default-drives]: already applied",
+    "app/src/main/cpp/evshim/evshim.c [evshim-base]: already applied",
+    "app/src/main/java/com/winlator/xenvironment/components/BionicProgramLauncherComponent.java [evshim-base-path]: already applied",
+    "app/src/main/java/app/gamenative/CrashHandler.kt [crash-path-doc]: already applied",
+    "app/build.gradle.kts [no-native-switch]: already applied",
+    "app/src/main/java/app/gamenative/ui/screen/xserver/XServerScreen.kt [wow-perf-start]: already applied",
+    "app/src/main/java/app/gamenative/PluviaApp.kt [wow-input-field]: already applied",
+    "app/src/main/java/app/gamenative/PluviaApp.kt [wow-input-teardown]: already applied",
+    "app/src/main/java/app/gamenative/PluviaApp.kt [wow-perf-teardown]: already applied",
+    "app/src/main/java/app/gamenative/ui/screen/xserver/XServerScreen.kt [input-surface-switch]: already applied",
+    "app/src/main/java/app/gamenative/ui/screen/xserver/XServerScreen.kt [input-controls-field]: already applied",
+    "app/src/main/java/app/gamenative/ui/screen/xserver/XServerScreen.kt [input-surface-view]: already applied",
+    "app/src/main/java/app/gamenative/ui/screen/xserver/XServerScreen.kt [input-edit-route]: already applied",
+    "app/src/main/java/app/gamenative/ui/screen/xserver/XServerScreen.kt [input-editor-dialog]: already applied",
+    "app/src/main/java/app/gamenative/ui/screen/xserver/XServerScreen.kt [input-controls-toggle]: already applied",
+    "app/build.gradle.kts [stable-debug-signing]: already applied",
+    "app/build.gradle.kts [debug-signing]: already applied",
+    "app/src/main/AndroidManifest.xml [WOW-MANAGE-STORAGE]: already applied",
+    "app/src/main/java/app/gamenative/MainActivity.kt [WOW run-log-install]: already applied",
+    "app/src/main/java/app/gamenative/ui/screen/xserver/XServerScreen.kt [xs-container]: already applied",
+    "app/src/main/java/app/gamenative/ui/screen/xserver/XServerScreen.kt [xs-state]: already applied",
+    "app/src/main/java/app/gamenative/ui/screen/xserver/XServerScreen.kt [xs-display]: already applied",
+    "app/src/main/java/app/gamenative/ui/screen/xserver/XServerScreen.kt [xs-xserver]: already applied",
+    "app/src/main/java/app/gamenative/ui/screen/xserver/XServerScreen.kt [xs-patch-start]: already applied",
+    "app/src/main/java/app/gamenative/ui/screen/xserver/XServerScreen.kt [xs-patch-common]: already applied",
+    "app/src/main/java/app/gamenative/ui/screen/xserver/XServerScreen.kt [xs-patch-wine]: already applied",
+    "app/src/main/java/app/gamenative/ui/screen/xserver/XServerScreen.kt [xs-patch-tweaks]: already applied",
+    "app/src/main/java/com/winlator/core/SharedComponents.java [shared-dir]: already applied",
+    "app/src/main/java/com/winlator/core/SharedComponents.java [shared-delete]: already applied",
+    "app/src/main/java/com/winlator/core/SharedComponents.java [shared-extract]: already applied",
+    "app/src/main/java/com/winlator/core/SharedComponents.java [shared-materialize]: already applied",
+    "app/src/main/java/com/winlator/container/ContainerManager.java [cm-begin]: already applied",
+    "app/src/main/java/com/winlator/container/ContainerManager.java [cm-file]: already applied",
+    "app/src/main/java/com/winlator/container/ContainerManager.java [cm-bundled-extract]: already applied",
+    "app/src/main/java/com/winlator/container/ContainerManager.java [cm-file-extract]: already applied",
+    "app/src/main/java/app/gamenative/PluviaApp.kt [wow-run-log-app]: already applied",
+    "app/src/main/java/app/gamenative/ui/screen/xserver/XServerScreen.kt [touchpad-add-null-safe]: already applied",
+    "app/src/main/java/com/winlator/core/SharedComponents.java [shared-space]: already applied",
+    "app/src/main/java/com/winlator/core/TarCompressorUtils.java [tar-io-log]: already applied",
+    "app/src/main/java/app/gamenative/ui/screen/xserver/XServerScreen.kt [guest-output-mirror]: already applied",
+    "app/build.gradle.kts [wow-version-code]: already applied",
+    "app/build.gradle.kts [wow-version-name]: already applied",
+    "app/build.gradle.kts [wow-version-code]: already applied",
+    "app/build.gradle.kts [wow-version-name]: already applied",
+    "app/src/main/java/app/gamenative/ui/screen/xserver/XServerScreen.kt [touch-passthrough]: already applied",
+    "app/build.gradle.kts [wow-version-code]: already applied",
+    "app/build.gradle.kts [wow-version-name]: already applied",
+    "app/src/main/java/app/gamenative/ui/screen/xserver/XServerScreen.kt [interop-input]: already applied",
+    "app/src/main/java/app/gamenative/ui/screen/xserver/XServerScreen.kt [force-close-guard]: already applied",
+    "app/src/main/java/app/gamenative/ui/screen/wow/WowClientDownloader.kt [known-builds-latest]: already applied",
+    "app/build.gradle.kts [wow-prefab-off]: already applied",
+    "settings.gradle.kts [wow-maven-mirrors]: already applied"
+  ],
+  "problems": [],
+  "valid": true,
+  "pruned": [],
+  "overlay": [
+    {
+      "file": "app/src/main/assets/curseforge-index.json",
+      "action": "unchanged"
+    },
+    {
+      "file": "app/src/main/assets/wow-session-bridge.exe",
+      "action": "unchanged"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/powercontrol/PrivilegedShell.kt",
+      "action": "unchanged"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/powercontrol/SuShell.kt",
+      "action": "unchanged"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/powercontrol/ThermalGuard.kt",
+      "action": "unchanged"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/powercontrol/ThermalPolicy.kt",
+      "action": "unchanged"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/powercontrol/WoWPerfPlan.kt",
+      "action": "unchanged"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/ui/WoWRoot.kt",
+      "action": "unchanged"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/ui/screen/wow/AddonImporter.kt",
+      "action": "unchanged"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/ui/screen/wow/AddonManager.kt",
+      "action": "unchanged"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/ui/screen/wow/AddonManagerDialog.kt",
+      "action": "unchanged"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/ui/screen/wow/AddonProfilesTab.kt",
+      "action": "unchanged"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/ui/screen/wow/ConfigProfileStore.kt",
+      "action": "unchanged"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/ui/screen/wow/CurseForgeSource.kt",
+      "action": "unchanged"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/ui/screen/wow/DriverCatalog.kt",
+      "action": "unchanged"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/ui/screen/wow/DriverManagerDialog.kt",
+      "action": "unchanged"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/ui/screen/wow/WagoAddonSource.kt",
+      "action": "unchanged"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/ui/screen/wow/WoWDiag.kt",
+      "action": "unchanged"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/ui/screen/wow/WoWFetch.kt",
+      "action": "unchanged"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/ui/screen/wow/WoWForeverScreen.kt",
+      "action": "unchanged"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/ui/screen/wow/WoWLaunchHook.kt",
+      "action": "unchanged"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/ui/screen/wow/WoWUpscaler.kt",
+      "action": "unchanged"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/ui/screen/wow/WowClientDownloader.kt",
+      "action": "copied",
+      "sha256": "cd401d1b95eb509ebbe8241f71fa701aa8af4e6f544fdbd6c216a58cfed1ab69"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/ui/screen/wow/WowMachineIdentity.kt",
+      "action": "unchanged"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/ui/screen/wow/auth/BattleNetBrowserLogin.kt",
+      "action": "unchanged"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/ui/screen/wow/auth/BattleNetWebDialog.kt",
+      "action": "unchanged"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/ui/screen/wow/auth/BgsClient.kt",
+      "action": "unchanged"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/ui/screen/wow/auth/BgsProtocol.kt",
+      "action": "unchanged"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/ui/screen/wow/auth/BrowserAuthUrl.kt",
+      "action": "unchanged"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/ui/screen/wow/auth/SessionBridge.kt",
+      "action": "unchanged"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/ui/screen/xserver/DirectLaunch.kt",
+      "action": "unchanged"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/ui/screen/xserver/PeMachine.kt",
+      "action": "unchanged"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/ui/theme/WowColors.kt",
+      "action": "unchanged"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/utils/AppUpdater.kt",
+      "action": "unchanged"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/utils/ReleaseNotes.kt",
+      "action": "unchanged"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/utils/SharedCache.java",
+      "action": "unchanged"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/utils/WowContainerFiles.kt",
+      "action": "unchanged"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/utils/WowRunLog.kt",
+      "action": "unchanged"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/utils/WowStorageAccess.kt",
+      "action": "unchanged"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/wow/input/InputActionEditor.kt",
+      "action": "unchanged"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/wow/input/InputBindingWidgets.kt",
+      "action": "unchanged"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/wow/input/InputButtonIcons.kt",
+      "action": "unchanged"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/wow/input/InputButtonImages.kt",
+      "action": "unchanged"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/wow/input/InputDisplayContent.kt",
+      "action": "unchanged"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/wow/input/InputElementProperties.kt",
+      "action": "unchanged"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/wow/input/InputFocus.kt",
+      "action": "unchanged"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/wow/input/InputLayoutFile.kt",
+      "action": "unchanged"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/wow/input/InputLayoutWidgets.kt",
+      "action": "unchanged"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/wow/input/InputLibraries.kt",
+      "action": "unchanged"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/wow/input/InputLibrary.kt",
+      "action": "unchanged"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/wow/input/InputProfile.kt",
+      "action": "unchanged"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/wow/input/InputProfiles.kt",
+      "action": "unchanged"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/wow/input/InputQuickSettings.kt",
+      "action": "unchanged"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/wow/input/InputRouter.kt",
+      "action": "unchanged"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/wow/input/InputSettingsPage.kt",
+      "action": "unchanged"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/wow/input/InputSink.kt",
+      "action": "unchanged"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/wow/input/InputSurfaceDialog.kt",
+      "action": "unchanged"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/wow/input/InputSurfaceEditorView.kt",
+      "action": "unchanged"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/wow/input/InputSurfaceLayout.kt",
+      "action": "unchanged"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/wow/input/InputSurfaceSource.kt",
+      "action": "unchanged"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/wow/input/InputSurfaceView.kt",
+      "action": "unchanged"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/wow/input/InputTiming.kt",
+      "action": "unchanged"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/wow/input/LegacyScreenKeyMigration.kt",
+      "action": "unchanged"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/wow/input/OnScreenControls.kt",
+      "action": "unchanged"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/wow/input/OnScreenLayout.kt",
+      "action": "unchanged"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/wow/input/PadKit.kt",
+      "action": "unchanged"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/wow/input/PadMouse.kt",
+      "action": "unchanged"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/wow/input/PadState.kt",
+      "action": "unchanged"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/wow/input/PointerGestures.kt",
+      "action": "unchanged"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/wow/input/ThrottledRedraw.kt",
+      "action": "unchanged"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/wow/input/TouchpadGestures.kt",
+      "action": "unchanged"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/wow/input/WoWInputHost.kt",
+      "action": "unchanged"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/wow/input/WoWInputMigration.kt",
+      "action": "unchanged"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/wow/input/WoWInputPrefs.kt",
+      "action": "unchanged"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/wow/input/WoWInputSink.kt",
+      "action": "unchanged"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/wow/input/WoWTouchPassthrough.kt",
+      "action": "unchanged"
+    },
+    {
+      "file": "app/src/main/res/drawable/ic_wow_input_keyboard.xml",
+      "action": "unchanged"
+    },
+    {
+      "file": "app/src/main/res/drawable/ic_wow_input_menu.xml",
+      "action": "unchanged"
+    },
+    {
+      "file": "app/src/main/res/drawable/ic_wow_input_quick_access.xml",
+      "action": "unchanged"
+    },
+    {
+      "file": "app/src/main/res/values/strings_wow_input.xml",
+      "action": "unchanged"
+    },
+    {
+      "file": "app/src/test/java/app/gamenative/wow/input/InputDefaultsProfileTest.kt",
+      "action": "unchanged"
+    },
+    {
+      "file": "app/src/test/java/app/gamenative/wow/input/InputDefaultsTest.kt",
+      "action": "unchanged"
+    },
+    {
+      "file": "keystores/debug.keystore",
+      "action": "unchanged"
+    },
+    {
+      "file": "app/src/test/java/app/gamenative/powercontrol/PerformanceBaselineTest.kt",
+      "action": "unchanged"
+    },
+    {
+      "file": "app/src/test/java/app/gamenative/powercontrol/SuShellTest.kt",
+      "action": "unchanged"
+    },
+    {
+      "file": "app/src/test/java/app/gamenative/powercontrol/ThermalPolicyTest.kt",
+      "action": "unchanged"
+    },
+    {
+      "file": "app/src/test/java/app/gamenative/ui/screen/wow/AddonImporterTest.kt",
+      "action": "unchanged"
+    },
+    {
+      "file": "app/src/test/java/app/gamenative/ui/screen/wow/AddonManagerTest.kt",
+      "action": "unchanged"
+    },
+    {
+      "file": "app/src/test/java/app/gamenative/ui/screen/wow/ConfigProfileStoreTest.kt",
+      "action": "unchanged"
+    },
+    {
+      "file": "app/src/test/java/app/gamenative/ui/screen/wow/CurseForgeSourceTest.kt",
+      "action": "unchanged"
+    },
+    {
+      "file": "app/src/test/java/app/gamenative/ui/screen/wow/DriverCatalogTest.kt",
+      "action": "unchanged"
+    },
+    {
+      "file": "app/src/test/java/app/gamenative/ui/screen/wow/FitScreenSizeTest.kt",
+      "action": "unchanged"
+    },
+    {
+      "file": "app/src/test/java/app/gamenative/ui/screen/wow/GameConfigTest.kt",
+      "action": "unchanged"
+    },
+    {
+      "file": "app/src/test/java/app/gamenative/ui/screen/wow/WowClientDownloaderTest.kt",
+      "action": "unchanged"
+    },
+    {
+      "file": "app/src/test/java/app/gamenative/ui/screen/wow/WowMachineIdentityTest.kt",
+      "action": "unchanged"
+    },
+    {
+      "file": "app/src/test/java/app/gamenative/ui/screen/wow/auth/SessionBridgeTest.kt",
+      "action": "unchanged"
+    },
+    {
+      "file": "app/src/test/java/app/gamenative/ui/screen/xserver/PeMachineTest.kt",
+      "action": "unchanged"
+    },
+    {
+      "file": "app/src/test/java/app/gamenative/wow/input/InputLayoutFileRoundTripTest.kt",
+      "action": "unchanged"
+    },
+    {
+      "file": "app/src/test/java/app/gamenative/wow/input/InputLayoutFileTest.kt",
+      "action": "unchanged"
+    },
+    {
+      "file": "app/src/test/java/app/gamenative/wow/input/InputPadBusTest.kt",
+      "action": "unchanged"
+    },
+    {
+      "file": "app/src/test/java/app/gamenative/wow/input/InputRouterTest.kt",
+      "action": "unchanged"
+    },
+    {
+      "file": "app/src/test/java/app/gamenative/wow/input/WoWInputLayoutsTest.kt",
+      "action": "unchanged"
+    },
+    {
+      "file": "app/src/test/java/app/gamenative/wow/input/WoWInputSinkTest.kt",
+      "action": "unchanged"
+    }
+  ],
+  "anchors": [
+    {
+      "file": "app/build.gradle.kts",
+      "marker": "app-id",
+      "op": "replace",
+      "action": "already applied",
+      "sha256_before": "03361ad60d70ba9237b109b69d15d50f1444ae5a4e987bff0edd641fa6b06eb3",
+      "sha256_after": "03361ad60d70ba9237b109b69d15d50f1444ae5a4e987bff0edd641fa6b06eb3"
+    },
+    {
+      "file": "app/build.gradle.kts",
+      "marker": "version-code",
+      "op": "replace",
+      "action": "already applied",
+      "sha256_before": "03361ad60d70ba9237b109b69d15d50f1444ae5a4e987bff0edd641fa6b06eb3",
+      "sha256_after": "03361ad60d70ba9237b109b69d15d50f1444ae5a4e987bff0edd641fa6b06eb3"
+    },
+    {
+      "file": "app/build.gradle.kts",
+      "marker": "version-name",
+      "op": "replace",
+      "action": "already applied",
+      "sha256_before": "03361ad60d70ba9237b109b69d15d50f1444ae5a4e987bff0edd641fa6b06eb3",
+      "sha256_after": "03361ad60d70ba9237b109b69d15d50f1444ae5a4e987bff0edd641fa6b06eb3"
+    },
+    {
+      "file": "app/build.gradle.kts",
+      "marker": "ndk-version-env",
+      "op": "replace",
+      "action": "already applied",
+      "sha256_before": "03361ad60d70ba9237b109b69d15d50f1444ae5a4e987bff0edd641fa6b06eb3",
+      "sha256_after": "03361ad60d70ba9237b109b69d15d50f1444ae5a4e987bff0edd641fa6b06eb3"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/MainActivity.kt",
+      "marker": "wow-root",
+      "op": "replace",
+      "action": "already applied",
+      "sha256_before": "69e6880446c01a3db740426d0048102948d0245457ba54f77cb7763b9c549935",
+      "sha256_after": "69e6880446c01a3db740426d0048102948d0245457ba54f77cb7763b9c549935"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/ui/screen/PluviaScreen.kt",
+      "marker": "wow-launcher-route",
+      "op": "insert",
+      "action": "already applied",
+      "sha256_before": "7e38f2d6a1803a80727ea534a8cb0594a6e5469cdd1bd8c6d016c9c845c62432",
+      "sha256_after": "7e38f2d6a1803a80727ea534a8cb0594a6e5469cdd1bd8c6d016c9c845c62432"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/powercontrol/drivers/PServerDriver.kt",
+      "marker": "su-transport",
+      "op": "replace",
+      "action": "already applied",
+      "sha256_before": "d073b47f45160c1626f0173ea3bec62f243f7f754d9fe8e30910af18820eb6ef",
+      "sha256_after": "d073b47f45160c1626f0173ea3bec62f243f7f754d9fe8e30910af18820eb6ef"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/powercontrol/drivers/PServerDriver.kt",
+      "marker": "su-availability",
+      "op": "replace",
+      "action": "already applied",
+      "sha256_before": "d073b47f45160c1626f0173ea3bec62f243f7f754d9fe8e30910af18820eb6ef",
+      "sha256_after": "d073b47f45160c1626f0173ea3bec62f243f7f754d9fe8e30910af18820eb6ef"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/powercontrol/drivers/PServerDriver.kt",
+      "marker": "su-execute",
+      "op": "replace",
+      "action": "already applied",
+      "sha256_before": "d073b47f45160c1626f0173ea3bec62f243f7f754d9fe8e30910af18820eb6ef",
+      "sha256_after": "d073b47f45160c1626f0173ea3bec62f243f7f754d9fe8e30910af18820eb6ef"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/powercontrol/PowerManager.kt",
+      "marker": "su-selection",
+      "op": "insert",
+      "action": "already applied",
+      "sha256_before": "f3fbd0e3672fcec62c913c6dc411533eb4818c5db773815ca164b6eb32b65474",
+      "sha256_after": "f3fbd0e3672fcec62c913c6dc411533eb4818c5db773815ca164b6eb32b65474"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/powercontrol/PowerManager.kt",
+      "marker": "driver-status",
+      "op": "insert",
+      "action": "already applied",
+      "sha256_before": "f3fbd0e3672fcec62c913c6dc411533eb4818c5db773815ca164b6eb32b65474",
+      "sha256_after": "f3fbd0e3672fcec62c913c6dc411533eb4818c5db773815ca164b6eb32b65474"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/ui/screen/xserver/XServerScreen.kt",
+      "marker": "direct-launch",
+      "op": "replace",
+      "action": "already applied",
+      "sha256_before": "b5b91136a6920712cd1e6ba199ac7f6db204957402a022a5d729eac7337ab14a",
+      "sha256_after": "b5b91136a6920712cd1e6ba199ac7f6db204957402a022a5d729eac7337ab14a"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/ui/screen/xserver/XServerScreen.kt",
+      "marker": "login-hook",
+      "op": "replace",
+      "action": "already applied",
+      "sha256_before": "b5b91136a6920712cd1e6ba199ac7f6db204957402a022a5d729eac7337ab14a",
+      "sha256_after": "b5b91136a6920712cd1e6ba199ac7f6db204957402a022a5d729eac7337ab14a"
+    },
+    {
+      "file": "app/src/main/java/com/winlator/container/Container.java",
+      "marker": "media-paths",
+      "op": "replace",
+      "action": "already applied",
+      "sha256_before": "171a4a6a2bce454f30679fc57c6e10fd233f586f18a80f080d78e299daa3dfc4",
+      "sha256_after": "171a4a6a2bce454f30679fc57c6e10fd233f586f18a80f080d78e299daa3dfc4"
+    },
+    {
+      "file": "app/src/main/java/com/winlator/container/Container.java",
+      "marker": "default-drives",
+      "op": "replace",
+      "action": "already applied",
+      "sha256_before": "171a4a6a2bce454f30679fc57c6e10fd233f586f18a80f080d78e299daa3dfc4",
+      "sha256_after": "171a4a6a2bce454f30679fc57c6e10fd233f586f18a80f080d78e299daa3dfc4"
+    },
+    {
+      "file": "app/src/main/cpp/evshim/evshim.c",
+      "marker": "evshim-base",
+      "op": "replace",
+      "action": "already applied",
+      "sha256_before": "7659e148c45d866232abedf72e61541a7101664e22cf9fa81d8ee1bb42658df3",
+      "sha256_after": "7659e148c45d866232abedf72e61541a7101664e22cf9fa81d8ee1bb42658df3"
+    },
+    {
+      "file": "app/src/main/java/com/winlator/xenvironment/components/BionicProgramLauncherComponent.java",
+      "marker": "evshim-base-path",
+      "op": "insert",
+      "action": "already applied",
+      "sha256_before": "86aaccf760b7e2544b7a2ef0b2dbb6236eca946eb1d18212e6fd69258087f66f",
+      "sha256_after": "86aaccf760b7e2544b7a2ef0b2dbb6236eca946eb1d18212e6fd69258087f66f"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/CrashHandler.kt",
+      "marker": "crash-path-doc",
+      "op": "replace",
+      "action": "already applied",
+      "sha256_before": "cb26c25ac480279d039ccaa587f9d34b9543b589c05a4bb3f1e7a5f568311409",
+      "sha256_after": "cb26c25ac480279d039ccaa587f9d34b9543b589c05a4bb3f1e7a5f568311409"
+    },
+    {
+      "file": "app/build.gradle.kts",
+      "marker": "no-native-switch",
+      "op": "replace",
+      "action": "already applied",
+      "sha256_before": "03361ad60d70ba9237b109b69d15d50f1444ae5a4e987bff0edd641fa6b06eb3",
+      "sha256_after": "03361ad60d70ba9237b109b69d15d50f1444ae5a4e987bff0edd641fa6b06eb3"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/ui/screen/xserver/XServerScreen.kt",
+      "marker": "wow-perf-start",
+      "op": "insert",
+      "action": "already applied",
+      "sha256_before": "b5b91136a6920712cd1e6ba199ac7f6db204957402a022a5d729eac7337ab14a",
+      "sha256_after": "b5b91136a6920712cd1e6ba199ac7f6db204957402a022a5d729eac7337ab14a"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/PluviaApp.kt",
+      "marker": "wow-input-field",
+      "op": "insert",
+      "action": "already applied",
+      "sha256_before": "f98c4f7c539ddd3aff56a18be959e4414d3d9ed480050daf303e648163e951ca",
+      "sha256_after": "f98c4f7c539ddd3aff56a18be959e4414d3d9ed480050daf303e648163e951ca"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/PluviaApp.kt",
+      "marker": "wow-input-teardown",
+      "op": "insert",
+      "action": "already applied",
+      "sha256_before": "f98c4f7c539ddd3aff56a18be959e4414d3d9ed480050daf303e648163e951ca",
+      "sha256_after": "f98c4f7c539ddd3aff56a18be959e4414d3d9ed480050daf303e648163e951ca"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/PluviaApp.kt",
+      "marker": "wow-perf-teardown",
+      "op": "insert",
+      "action": "already applied",
+      "sha256_before": "f98c4f7c539ddd3aff56a18be959e4414d3d9ed480050daf303e648163e951ca",
+      "sha256_after": "f98c4f7c539ddd3aff56a18be959e4414d3d9ed480050daf303e648163e951ca"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/ui/screen/xserver/XServerScreen.kt",
+      "marker": "input-surface-switch",
+      "op": "replace",
+      "action": "already applied",
+      "sha256_before": "b5b91136a6920712cd1e6ba199ac7f6db204957402a022a5d729eac7337ab14a",
+      "sha256_after": "b5b91136a6920712cd1e6ba199ac7f6db204957402a022a5d729eac7337ab14a"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/ui/screen/xserver/XServerScreen.kt",
+      "marker": "input-controls-field",
+      "op": "replace",
+      "action": "already applied",
+      "sha256_before": "b5b91136a6920712cd1e6ba199ac7f6db204957402a022a5d729eac7337ab14a",
+      "sha256_after": "b5b91136a6920712cd1e6ba199ac7f6db204957402a022a5d729eac7337ab14a"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/ui/screen/xserver/XServerScreen.kt",
+      "marker": "input-surface-view",
+      "op": "replace",
+      "action": "already applied",
+      "sha256_before": "b5b91136a6920712cd1e6ba199ac7f6db204957402a022a5d729eac7337ab14a",
+      "sha256_after": "b5b91136a6920712cd1e6ba199ac7f6db204957402a022a5d729eac7337ab14a"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/ui/screen/xserver/XServerScreen.kt",
+      "marker": "input-edit-route",
+      "op": "replace",
+      "action": "already applied",
+      "sha256_before": "b5b91136a6920712cd1e6ba199ac7f6db204957402a022a5d729eac7337ab14a",
+      "sha256_after": "b5b91136a6920712cd1e6ba199ac7f6db204957402a022a5d729eac7337ab14a"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/ui/screen/xserver/XServerScreen.kt",
+      "marker": "input-editor-dialog",
+      "op": "insert",
+      "action": "already applied",
+      "sha256_before": "b5b91136a6920712cd1e6ba199ac7f6db204957402a022a5d729eac7337ab14a",
+      "sha256_after": "b5b91136a6920712cd1e6ba199ac7f6db204957402a022a5d729eac7337ab14a"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/ui/screen/xserver/XServerScreen.kt",
+      "marker": "input-controls-toggle",
+      "op": "replace",
+      "action": "already applied",
+      "sha256_before": "b5b91136a6920712cd1e6ba199ac7f6db204957402a022a5d729eac7337ab14a",
+      "sha256_after": "b5b91136a6920712cd1e6ba199ac7f6db204957402a022a5d729eac7337ab14a"
+    },
+    {
+      "file": "app/build.gradle.kts",
+      "marker": "stable-debug-signing",
+      "op": "insert",
+      "action": "already applied",
+      "sha256_before": "03361ad60d70ba9237b109b69d15d50f1444ae5a4e987bff0edd641fa6b06eb3",
+      "sha256_after": "03361ad60d70ba9237b109b69d15d50f1444ae5a4e987bff0edd641fa6b06eb3"
+    },
+    {
+      "file": "app/build.gradle.kts",
+      "marker": "debug-signing",
+      "op": "replace",
+      "action": "already applied",
+      "sha256_before": "03361ad60d70ba9237b109b69d15d50f1444ae5a4e987bff0edd641fa6b06eb3",
+      "sha256_after": "03361ad60d70ba9237b109b69d15d50f1444ae5a4e987bff0edd641fa6b06eb3"
+    },
+    {
+      "file": "app/src/main/AndroidManifest.xml",
+      "marker": "WOW-MANAGE-STORAGE",
+      "op": "insert",
+      "action": "already applied",
+      "sha256_before": "3345f61fba3d8ac8a0a628de3f3593239981c8a78fbec80fe5455b0bb2d6222d",
+      "sha256_after": "3345f61fba3d8ac8a0a628de3f3593239981c8a78fbec80fe5455b0bb2d6222d"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/MainActivity.kt",
+      "marker": "WOW run-log-install",
+      "op": "insert",
+      "action": "already applied",
+      "sha256_before": "69e6880446c01a3db740426d0048102948d0245457ba54f77cb7763b9c549935",
+      "sha256_after": "69e6880446c01a3db740426d0048102948d0245457ba54f77cb7763b9c549935"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/ui/screen/xserver/XServerScreen.kt",
+      "marker": "xs-container",
+      "op": "insert",
+      "action": "already applied",
+      "sha256_before": "b5b91136a6920712cd1e6ba199ac7f6db204957402a022a5d729eac7337ab14a",
+      "sha256_after": "b5b91136a6920712cd1e6ba199ac7f6db204957402a022a5d729eac7337ab14a"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/ui/screen/xserver/XServerScreen.kt",
+      "marker": "xs-state",
+      "op": "insert",
+      "action": "already applied",
+      "sha256_before": "b5b91136a6920712cd1e6ba199ac7f6db204957402a022a5d729eac7337ab14a",
+      "sha256_after": "b5b91136a6920712cd1e6ba199ac7f6db204957402a022a5d729eac7337ab14a"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/ui/screen/xserver/XServerScreen.kt",
+      "marker": "xs-display",
+      "op": "insert",
+      "action": "already applied",
+      "sha256_before": "b5b91136a6920712cd1e6ba199ac7f6db204957402a022a5d729eac7337ab14a",
+      "sha256_after": "b5b91136a6920712cd1e6ba199ac7f6db204957402a022a5d729eac7337ab14a"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/ui/screen/xserver/XServerScreen.kt",
+      "marker": "xs-xserver",
+      "op": "insert",
+      "action": "already applied",
+      "sha256_before": "b5b91136a6920712cd1e6ba199ac7f6db204957402a022a5d729eac7337ab14a",
+      "sha256_after": "b5b91136a6920712cd1e6ba199ac7f6db204957402a022a5d729eac7337ab14a"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/ui/screen/xserver/XServerScreen.kt",
+      "marker": "xs-patch-start",
+      "op": "insert",
+      "action": "already applied",
+      "sha256_before": "b5b91136a6920712cd1e6ba199ac7f6db204957402a022a5d729eac7337ab14a",
+      "sha256_after": "b5b91136a6920712cd1e6ba199ac7f6db204957402a022a5d729eac7337ab14a"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/ui/screen/xserver/XServerScreen.kt",
+      "marker": "xs-patch-common",
+      "op": "insert",
+      "action": "already applied",
+      "sha256_before": "b5b91136a6920712cd1e6ba199ac7f6db204957402a022a5d729eac7337ab14a",
+      "sha256_after": "b5b91136a6920712cd1e6ba199ac7f6db204957402a022a5d729eac7337ab14a"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/ui/screen/xserver/XServerScreen.kt",
+      "marker": "xs-patch-wine",
+      "op": "insert",
+      "action": "already applied",
+      "sha256_before": "b5b91136a6920712cd1e6ba199ac7f6db204957402a022a5d729eac7337ab14a",
+      "sha256_after": "b5b91136a6920712cd1e6ba199ac7f6db204957402a022a5d729eac7337ab14a"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/ui/screen/xserver/XServerScreen.kt",
+      "marker": "xs-patch-tweaks",
+      "op": "insert",
+      "action": "already applied",
+      "sha256_before": "b5b91136a6920712cd1e6ba199ac7f6db204957402a022a5d729eac7337ab14a",
+      "sha256_after": "b5b91136a6920712cd1e6ba199ac7f6db204957402a022a5d729eac7337ab14a"
+    },
+    {
+      "file": "app/src/main/java/com/winlator/core/SharedComponents.java",
+      "marker": "shared-dir",
+      "op": "insert",
+      "action": "already applied",
+      "sha256_before": "df9147a54a466c8716ef0e558b81e437052d6b3ff6a0246f3fbeb54f0160a6a5",
+      "sha256_after": "df9147a54a466c8716ef0e558b81e437052d6b3ff6a0246f3fbeb54f0160a6a5"
+    },
+    {
+      "file": "app/src/main/java/com/winlator/core/SharedComponents.java",
+      "marker": "shared-delete",
+      "op": "insert",
+      "action": "already applied",
+      "sha256_before": "df9147a54a466c8716ef0e558b81e437052d6b3ff6a0246f3fbeb54f0160a6a5",
+      "sha256_after": "df9147a54a466c8716ef0e558b81e437052d6b3ff6a0246f3fbeb54f0160a6a5"
+    },
+    {
+      "file": "app/src/main/java/com/winlator/core/SharedComponents.java",
+      "marker": "shared-extract",
+      "op": "insert",
+      "action": "already applied",
+      "sha256_before": "df9147a54a466c8716ef0e558b81e437052d6b3ff6a0246f3fbeb54f0160a6a5",
+      "sha256_after": "df9147a54a466c8716ef0e558b81e437052d6b3ff6a0246f3fbeb54f0160a6a5"
+    },
+    {
+      "file": "app/src/main/java/com/winlator/core/SharedComponents.java",
+      "marker": "shared-materialize",
+      "op": "insert",
+      "action": "already applied",
+      "sha256_before": "df9147a54a466c8716ef0e558b81e437052d6b3ff6a0246f3fbeb54f0160a6a5",
+      "sha256_after": "df9147a54a466c8716ef0e558b81e437052d6b3ff6a0246f3fbeb54f0160a6a5"
+    },
+    {
+      "file": "app/src/main/java/com/winlator/container/ContainerManager.java",
+      "marker": "cm-begin",
+      "op": "insert",
+      "action": "already applied",
+      "sha256_before": "936db0f897ca5d5798a9530bf02e0a6c0d4ea467fafd72fb724fc4965b0e34cc",
+      "sha256_after": "936db0f897ca5d5798a9530bf02e0a6c0d4ea467fafd72fb724fc4965b0e34cc"
+    },
+    {
+      "file": "app/src/main/java/com/winlator/container/ContainerManager.java",
+      "marker": "cm-file",
+      "op": "insert",
+      "action": "already applied",
+      "sha256_before": "936db0f897ca5d5798a9530bf02e0a6c0d4ea467fafd72fb724fc4965b0e34cc",
+      "sha256_after": "936db0f897ca5d5798a9530bf02e0a6c0d4ea467fafd72fb724fc4965b0e34cc"
+    },
+    {
+      "file": "app/src/main/java/com/winlator/container/ContainerManager.java",
+      "marker": "cm-bundled-extract",
+      "op": "insert",
+      "action": "already applied",
+      "sha256_before": "936db0f897ca5d5798a9530bf02e0a6c0d4ea467fafd72fb724fc4965b0e34cc",
+      "sha256_after": "936db0f897ca5d5798a9530bf02e0a6c0d4ea467fafd72fb724fc4965b0e34cc"
+    },
+    {
+      "file": "app/src/main/java/com/winlator/container/ContainerManager.java",
+      "marker": "cm-file-extract",
+      "op": "insert",
+      "action": "already applied",
+      "sha256_before": "936db0f897ca5d5798a9530bf02e0a6c0d4ea467fafd72fb724fc4965b0e34cc",
+      "sha256_after": "936db0f897ca5d5798a9530bf02e0a6c0d4ea467fafd72fb724fc4965b0e34cc"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/PluviaApp.kt",
+      "marker": "wow-run-log-app",
+      "op": "insert",
+      "action": "already applied",
+      "sha256_before": "f98c4f7c539ddd3aff56a18be959e4414d3d9ed480050daf303e648163e951ca",
+      "sha256_after": "f98c4f7c539ddd3aff56a18be959e4414d3d9ed480050daf303e648163e951ca"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/ui/screen/xserver/XServerScreen.kt",
+      "marker": "touchpad-add-null-safe",
+      "op": "replace",
+      "action": "already applied",
+      "sha256_before": "b5b91136a6920712cd1e6ba199ac7f6db204957402a022a5d729eac7337ab14a",
+      "sha256_after": "b5b91136a6920712cd1e6ba199ac7f6db204957402a022a5d729eac7337ab14a"
+    },
+    {
+      "file": "app/src/main/java/com/winlator/core/SharedComponents.java",
+      "marker": "shared-space",
+      "op": "insert",
+      "action": "already applied",
+      "sha256_before": "df9147a54a466c8716ef0e558b81e437052d6b3ff6a0246f3fbeb54f0160a6a5",
+      "sha256_after": "df9147a54a466c8716ef0e558b81e437052d6b3ff6a0246f3fbeb54f0160a6a5"
+    },
+    {
+      "file": "app/src/main/java/com/winlator/core/TarCompressorUtils.java",
+      "marker": "tar-io-log",
+      "op": "replace",
+      "action": "already applied",
+      "sha256_before": "b226b61c8be16ecc118da3f77687d628deccfb111a4dde46f03c13ae5020a76d",
+      "sha256_after": "b226b61c8be16ecc118da3f77687d628deccfb111a4dde46f03c13ae5020a76d"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/ui/screen/xserver/XServerScreen.kt",
+      "marker": "guest-output-mirror",
+      "op": "insert",
+      "action": "already applied",
+      "sha256_before": "b5b91136a6920712cd1e6ba199ac7f6db204957402a022a5d729eac7337ab14a",
+      "sha256_after": "b5b91136a6920712cd1e6ba199ac7f6db204957402a022a5d729eac7337ab14a"
+    },
+    {
+      "file": "app/build.gradle.kts",
+      "marker": "wow-version-code",
+      "op": "replace",
+      "action": "already applied",
+      "sha256_before": "03361ad60d70ba9237b109b69d15d50f1444ae5a4e987bff0edd641fa6b06eb3",
+      "sha256_after": "03361ad60d70ba9237b109b69d15d50f1444ae5a4e987bff0edd641fa6b06eb3"
+    },
+    {
+      "file": "app/build.gradle.kts",
+      "marker": "wow-version-name",
+      "op": "replace",
+      "action": "already applied",
+      "sha256_before": "03361ad60d70ba9237b109b69d15d50f1444ae5a4e987bff0edd641fa6b06eb3",
+      "sha256_after": "03361ad60d70ba9237b109b69d15d50f1444ae5a4e987bff0edd641fa6b06eb3"
+    },
+    {
+      "file": "app/build.gradle.kts",
+      "marker": "wow-version-code",
+      "op": "replace",
+      "action": "already applied",
+      "sha256_before": "03361ad60d70ba9237b109b69d15d50f1444ae5a4e987bff0edd641fa6b06eb3",
+      "sha256_after": "03361ad60d70ba9237b109b69d15d50f1444ae5a4e987bff0edd641fa6b06eb3"
+    },
+    {
+      "file": "app/build.gradle.kts",
+      "marker": "wow-version-name",
+      "op": "replace",
+      "action": "already applied",
+      "sha256_before": "03361ad60d70ba9237b109b69d15d50f1444ae5a4e987bff0edd641fa6b06eb3",
+      "sha256_after": "03361ad60d70ba9237b109b69d15d50f1444ae5a4e987bff0edd641fa6b06eb3"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/ui/screen/xserver/XServerScreen.kt",
+      "marker": "touch-passthrough",
+      "op": "insert",
+      "action": "already applied",
+      "sha256_before": "b5b91136a6920712cd1e6ba199ac7f6db204957402a022a5d729eac7337ab14a",
+      "sha256_after": "b5b91136a6920712cd1e6ba199ac7f6db204957402a022a5d729eac7337ab14a"
+    },
+    {
+      "file": "app/build.gradle.kts",
+      "marker": "wow-version-code",
+      "op": "replace",
+      "action": "already applied",
+      "sha256_before": "03361ad60d70ba9237b109b69d15d50f1444ae5a4e987bff0edd641fa6b06eb3",
+      "sha256_after": "03361ad60d70ba9237b109b69d15d50f1444ae5a4e987bff0edd641fa6b06eb3"
+    },
+    {
+      "file": "app/build.gradle.kts",
+      "marker": "wow-version-name",
+      "op": "replace",
+      "action": "already applied",
+      "sha256_before": "03361ad60d70ba9237b109b69d15d50f1444ae5a4e987bff0edd641fa6b06eb3",
+      "sha256_after": "03361ad60d70ba9237b109b69d15d50f1444ae5a4e987bff0edd641fa6b06eb3"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/ui/screen/xserver/XServerScreen.kt",
+      "marker": "interop-input",
+      "op": "replace",
+      "action": "already applied",
+      "sha256_before": "b5b91136a6920712cd1e6ba199ac7f6db204957402a022a5d729eac7337ab14a",
+      "sha256_after": "b5b91136a6920712cd1e6ba199ac7f6db204957402a022a5d729eac7337ab14a"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/ui/screen/xserver/XServerScreen.kt",
+      "marker": "force-close-guard",
+      "op": "replace",
+      "action": "already applied",
+      "sha256_before": "b5b91136a6920712cd1e6ba199ac7f6db204957402a022a5d729eac7337ab14a",
+      "sha256_after": "b5b91136a6920712cd1e6ba199ac7f6db204957402a022a5d729eac7337ab14a"
+    },
+    {
+      "file": "app/src/main/java/app/gamenative/ui/screen/wow/WowClientDownloader.kt",
+      "marker": "known-builds-latest",
+      "op": "replace",
+      "action": "replaced 1 block",
+      "sha256_before": "cd401d1b95eb509ebbe8241f71fa701aa8af4e6f544fdbd6c216a58cfed1ab69",
+      "sha256_after": "951782ee01a98ccb58aaf93ed38da5a52a2f7996d0993a676dc1e6af3e1aeae4"
+    },
+    {
+      "file": "app/build.gradle.kts",
+      "marker": "wow-prefab-off",
+      "op": "replace",
+      "action": "replaced 1 block",
+      "sha256_before": "03361ad60d70ba9237b109b69d15d50f1444ae5a4e987bff0edd641fa6b06eb3",
+      "sha256_after": "03361ad60d70ba9237b109b69d15d50f1444ae5a4e987bff0edd641fa6b06eb3"
+    },
+    {
+      "file": "settings.gradle.kts",
+      "marker": "wow-maven-mirrors",
+      "op": "replace",
+      "action": "replaced 1 block",
+      "sha256_before": "c024038ff8fab55336a8c8ed286dce151a91c7f16adffb921d6f35305c39d3db",
+      "sha256_after": "c024038ff8fab55336a8c8ed286dce151a91c7f16adffb921d6f35305c39d3db"
+    }
+  ]
+}

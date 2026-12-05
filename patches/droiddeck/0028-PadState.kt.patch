@@ -1,0 +1,10 @@
+diff --git a/overlay/app/src/main/java/app/gamenative/wow/input/PadState.kt b/overlay/app/src/main/java/app/gamenative/wow/input/PadState.kt
+index a1261dc..0b68b8f 100644
+--- a/overlay/app/src/main/java/app/gamenative/wow/input/PadState.kt
++++ b/overlay/app/src/main/java/app/gamenative/wow/input/PadState.kt
+@@ -1,4 +1,4 @@
+-package com.droiddeck.launcher.input
++package app.gamenative.wow.input
+ 
+ class PadState {
+     @JvmField var leftX = 0f
