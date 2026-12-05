@@ -33,7 +33,9 @@ jobs:
         run: |
           git clone --depth 1 --branch v1.4.2-prerelease \
             https://github.com/utkarshdalal/GameNative.git upstream
-          (cd upstream && git submodule update --init --depth 1)
+          # snappy-java carries a nested submodule (android/snappy); a non-recursive update
+          # leaves it empty and the CMake configure fails.
+          (cd upstream && git submodule update --init --recursive --depth 1)
 
       - name: Integrate WoW overlay
         run: |
